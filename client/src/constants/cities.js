@@ -5,6 +5,10 @@
 // the client needs to link to those pages and show them, kept in sync by
 // test/citiesParity.test.js, which fails if the two lists drift apart.
 //
+// `en` is the city on the English site (/en/city/<en.slug>): only where the
+// English slug, name or country differs. Absent means same slug and name, and
+// Spain. It must agree with cityDataEn.js, which the parity test checks.
+//
 // `photo` is an Unsplash photo id (hotlinked CDN), `photoBy` the author, credited
 // in the footer. Every id here was fetched and looked at before being added — a
 // wrong id renders a photo of somewhere else, which is the same class of error as
@@ -12,7 +16,7 @@
 export const SEO_CITIES = [
   { slug: 'madrid', name: 'Madrid', photo: '1539037116277-4db20889f2d4', photoBy: 'Florian Wehde' },
   { slug: 'barcelona', name: 'Barcelona', photo: '1583422409516-2895a77efded', photoBy: 'Logan Armstrong' },
-  { slug: 'sevilla', name: 'Sevilla', photo: '1534106659956-d02ca15d30fb', photoBy: 'Jacek Ulinski' },
+  { slug: 'sevilla', name: 'Sevilla', photo: '1534106659956-d02ca15d30fb', photoBy: 'Jacek Ulinski', en: { slug: 'seville', name: 'Seville' } },
   { slug: 'valencia', name: 'Valencia', photo: '1529437971227-3344caa48ce2', photoBy: 'travelnow.or.crylater' },
   { slug: 'granada', name: 'Granada', photo: '1620677368158-32b1293fac36', photoBy: 'Jorge Fernández Salas' },
   { slug: 'bilbao', name: 'Bilbao', photo: '1559211568-8ce901de931b', photoBy: 'Slava Kuzminsky' },
@@ -46,18 +50,18 @@ export const SEO_CITIES = [
   // home grid groups by. Each photo was looked at next to two other candidates
   // and shows a landmark nobody could take for another city; photoBy is the
   // author's Unsplash handle where the search page showed one.
-  { slug: 'lisboa', name: 'Lisboa', country: 'Portugal', photo: '1599069158346-684fee0e414a', photoBy: 'andrelergier' },
-  { slug: 'oporto', name: 'Oporto', country: 'Portugal', photo: '1740422610259-e61b189c0056', photoBy: 'sergiy_kmet' },
-  { slug: 'paris', name: 'París', country: 'Francia', photo: '1553455427-c38fa28dc586', photoBy: 'yovanverma' },
-  { slug: 'roma', name: 'Roma', country: 'Italia', photo: '1764947808860-f7085d2de39b', photoBy: 'marcozzolo90' },
-  { slug: 'florencia', name: 'Florencia', country: 'Italia', photo: '1776377231754-d36928e6ee4d', photoBy: 'rickpsd' },
-  { slug: 'venecia', name: 'Venecia', country: 'Italia', photo: '1648455198279-9bdfc1167445', photoBy: 'Tom Podmore' },
-  { slug: 'londres', name: 'Londres', country: 'Reino Unido', photo: '1520986606214-8b456906c813', photoBy: 'lucas_davies' },
-  { slug: 'amsterdam', name: 'Ámsterdam', country: 'Países Bajos', photo: '1605704320412-5c3255bf47a9', photoBy: 'Unsplash' },
-  { slug: 'berlin', name: 'Berlín', country: 'Alemania', photo: '1777907161660-ac46ce8aa2a3', photoBy: 'arlindphotography' },
-  { slug: 'praga', name: 'Praga', country: 'República Checa', photo: '1578602840375-3f8374b1ebef', photoBy: 'Unsplash' },
-  { slug: 'viena', name: 'Viena', country: 'Austria', photo: '1707998985112-598e213de990', photoBy: 'joshimilestoner' },
-  { slug: 'budapest', name: 'Budapest', country: 'Hungría', photo: '1733135417099-34fbec8e00ed', photoBy: 'nesir' },
+  { slug: 'lisboa', name: 'Lisboa', country: 'Portugal', photo: '1599069158346-684fee0e414a', photoBy: 'andrelergier', en: { slug: 'lisbon', name: 'Lisbon', country: 'Portugal' } },
+  { slug: 'oporto', name: 'Oporto', country: 'Portugal', photo: '1740422610259-e61b189c0056', photoBy: 'sergiy_kmet', en: { slug: 'porto', name: 'Porto', country: 'Portugal' } },
+  { slug: 'paris', name: 'París', country: 'Francia', photo: '1553455427-c38fa28dc586', photoBy: 'yovanverma', en: { slug: 'paris', name: 'Paris', country: 'France' } },
+  { slug: 'roma', name: 'Roma', country: 'Italia', photo: '1764947808860-f7085d2de39b', photoBy: 'marcozzolo90', en: { slug: 'rome', name: 'Rome', country: 'Italy' } },
+  { slug: 'florencia', name: 'Florencia', country: 'Italia', photo: '1776377231754-d36928e6ee4d', photoBy: 'rickpsd', en: { slug: 'florence', name: 'Florence', country: 'Italy' } },
+  { slug: 'venecia', name: 'Venecia', country: 'Italia', photo: '1648455198279-9bdfc1167445', photoBy: 'Tom Podmore', en: { slug: 'venice', name: 'Venice', country: 'Italy' } },
+  { slug: 'londres', name: 'Londres', country: 'Reino Unido', photo: '1520986606214-8b456906c813', photoBy: 'lucas_davies', en: { slug: 'london', name: 'London', country: 'United Kingdom' } },
+  { slug: 'amsterdam', name: 'Ámsterdam', country: 'Países Bajos', photo: '1605704320412-5c3255bf47a9', photoBy: 'Unsplash', en: { slug: 'amsterdam', name: 'Amsterdam', country: 'Netherlands' } },
+  { slug: 'berlin', name: 'Berlín', country: 'Alemania', photo: '1777907161660-ac46ce8aa2a3', photoBy: 'arlindphotography', en: { slug: 'berlin', name: 'Berlin', country: 'Germany' } },
+  { slug: 'praga', name: 'Praga', country: 'República Checa', photo: '1578602840375-3f8374b1ebef', photoBy: 'Unsplash', en: { slug: 'prague', name: 'Prague', country: 'Czech Republic' } },
+  { slug: 'viena', name: 'Viena', country: 'Austria', photo: '1707998985112-598e213de990', photoBy: 'joshimilestoner', en: { slug: 'vienna', name: 'Vienna', country: 'Austria' } },
+  { slug: 'budapest', name: 'Budapest', country: 'Hungría', photo: '1733135417099-34fbec8e00ed', photoBy: 'nesir', en: { slug: 'budapest', name: 'Budapest', country: 'Hungary' } },
 ];
 
 // Civitatis destination slugs that differ from the one our name produces,

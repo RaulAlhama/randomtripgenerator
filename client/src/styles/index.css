@@ -417,6 +417,16 @@ main {
 
 .header-menu-auth { padding: 0.45rem 0.4rem 0.2rem; }
 
+/* The link to the other language, beside the theme toggle on desktop. */
+.lang-link {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: var(--transition);
+}
+.lang-link:hover { color: var(--text); }
+
 .auth-badge {
   display: inline-flex;
   align-items: center;

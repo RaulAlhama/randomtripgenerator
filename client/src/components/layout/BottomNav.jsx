@@ -1,3 +1,5 @@
+import { t } from '../../i18n/index.js';
+
 // Mobile-app style bottom tab bar. Four sections: explore (home), routes
 // (saved trips), saved (favourited places/restaurants) and profile.
 function Icon({ name }) {
@@ -40,32 +42,32 @@ function Icon({ name }) {
 }
 
 const TABS = [
-  { id: 'explorar', label: 'Explorar' },
-  { id: 'rutas', label: 'Rutas' },
-  { id: 'guardados', label: 'Guardados' },
-  { id: 'perfil', label: 'Perfil' },
+  { id: 'explorar', label: t('Explorar') },
+  { id: 'rutas', label: t('Rutas') },
+  { id: 'guardados', label: t('Guardados') },
+  { id: 'perfil', label: t('Perfil') },
 ];
 
 export default function BottomNav({ active, onChange, savedCount = 0 }) {
   return (
-    <nav className="bottom-nav" aria-label="Navegación principal">
-      {TABS.map((t) => {
-        const isOn = active === t.id;
+    <nav className="bottom-nav" aria-label={t('Navegación principal')}>
+      {TABS.map((tab) => {
+        const isOn = active === tab.id;
         return (
           <button
-            key={t.id}
+            key={tab.id}
             type="button"
             className={`bottom-nav-item${isOn ? ' is-on' : ''}`}
             aria-current={isOn ? 'page' : undefined}
-            onClick={() => onChange(t.id)}
+            onClick={() => onChange(tab.id)}
           >
             <span className="bottom-nav-icon">
-              <Icon name={t.id} />
-              {t.id === 'guardados' && savedCount > 0 && (
+              <Icon name={tab.id} />
+              {tab.id === 'guardados' && savedCount > 0 && (
                 <span className="bottom-nav-badge">{savedCount > 99 ? '99+' : savedCount}</span>
               )}
             </span>
-            <span className="bottom-nav-label">{t.label}</span>
+            <span className="bottom-nav-label">{tab.label}</span>
           </button>
         );
       })}

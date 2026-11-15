@@ -3,6 +3,7 @@ import { typeIcons, typeLabels } from '../../constants/poi';
 import SaveHeart from './SaveHeart';
 import Icon from '../ui/Icon';
 import { formatKm, formatDecimal } from '../../lib/format';
+import { t } from '../../i18n/index.js';
 
 async function resolvePlaceImage(name, city, type, lat, lng) {
   try {
@@ -85,7 +86,7 @@ export default function DeckPlaceCard({ place, city, selected, onToggle, distanc
             description: place.description || null,
           }}
         />
-        {!selected && !readOnly && <span className="xp-dcard-removed">Fuera de la ruta</span>}
+        {!selected && !readOnly && <span className="xp-dcard-removed">{t('Fuera de la ruta')}</span>}
       </div>
 
       <div className="xp-dcard-body">
@@ -117,7 +118,7 @@ export default function DeckPlaceCard({ place, city, selected, onToggle, distanc
                 onClick={() => setExpanded((e) => !e)}
                 aria-expanded={expanded}
               >
-                {expanded ? 'Ver menos' : 'Ver más'}
+                {expanded ? t('Ver menos') : t('Ver más')}
               </button>
             )}
           </div>
@@ -135,14 +136,14 @@ export default function DeckPlaceCard({ place, city, selected, onToggle, distanc
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
                   <path d="M18 6L6 18M6 6l12 12" />
                 </svg>
-                Quitar de la ruta
+                {t('Quitar de la ruta')}
               </>
             ) : (
               <>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
-                Volver a añadir
+                {t('Volver a añadir')}
               </>
             )}
           </button>

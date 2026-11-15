@@ -4,7 +4,8 @@
 //
 // Priority when several are configured: Civitatis (best fit for the
 // Spanish-speaking audience) → GetYourGuide.
-import { CIVITATIS_SLUGS } from '../constants/cities';
+import { CIVITATIS_SLUGS, SEO_CITIES } from '../constants/cities';
+import { isEn } from '../i18n/index.js';
 
 const CIVITATIS_AID = import.meta.env.VITE_CIVITATIS_AID;
 const GYG_PARTNER_ID = import.meta.env.VITE_GYG_PARTNER_ID;
@@ -30,10 +31,15 @@ export function activityAffiliate(city) {
     // ?aid= sets a 30-day attribution cookie on any civitatis.com URL.
     const ours = citySlug(name);
     if (!ours) return null;
-    const slug = CIVITATIS_SLUGS[ours] || ours;
+    // The English site has its own destination slugs (/en/seville/, not
+    // /es/sevilla/), which are the ones the English city pages already use.
+    // CIVITATIS_SLUGS holds exceptions of the Spanish site only.
+    const slug = isEn
+      ? SEO_CITIES.find((c) => c.slug === ours)?.en?.slug || ours
+      : CIVITATIS_SLUGS[ours] || ours;
     return {
       provider: 'Civitatis',
-      url: `https://www.civitatis.com/es/${slug}/?aid=${encodeURIComponent(CIVITATIS_AID)}`,
+      url: `https://www.civitatis.com/${isEn ? 'en' : 'es'}/${slug}/?aid=${encodeURIComponent(CIVITATIS_AID)}`,
     };
   }
 
@@ -43,7 +49,7 @@ export function activityAffiliate(city) {
     // ?partner_id= attributes the whole order to the partner.
     return {
       provider: 'GetYourGuide',
-      url: `https://www.getyourguide.es/s/?q=${encodeURIComponent(name)}&partner_id=${encodeURIComponent(GYG_PARTNER_ID)}`,
+      url: `https://www.getyourguide.${isEn ? 'com' : 'es'}/s/?q=${encodeURIComponent(name)}&partner_id=${encodeURIComponent(GYG_PARTNER_ID)}`,
     };
   }
 

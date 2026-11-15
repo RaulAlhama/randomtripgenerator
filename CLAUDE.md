@@ -10,6 +10,7 @@ npm run dev          # Same as start
 npm run client:dev   # Start Vite dev server (port 5173, proxies /api to :3000)
 npm run client:build # Build React app to client/dist/
 npm run poi:warm     # Store the city pages' POIs in poi_cache (fresh rows skipped)
+npm run seo:translate # English edition of the published 2-hour pages (see "Two languages")
 ```
 
 Development workflow: run `npm start` in one terminal, `npm run client:dev` in another. Access via http://localhost:5173.
@@ -94,11 +95,13 @@ route view). `/api/route` caches answers for 6h, so the preview and the route vi
 cost one ORS call between them.
 
 The city pages cover Spain (28 cities) and, since 2026-11, Europe (12: Lisboa, Oporto, París,
-Roma, Florencia, Venecia, Londres, Ámsterdam, Berlín, Praga, Viena, Budapest), all in Spanish.
+Roma, Florencia, Venecia, Londres, Ámsterdam, Berlín, Praga, Viena, Budapest), each in Spanish and in English (see "Two languages").
 A European entry in `cityData.js` / `constants/cities.js` sets `country`; without it
 everything falls back to `'España'`, and the home grid groups by it. Adding a city: both
-files (test/citiesParity.test.js enforces it), the link list in `client/index.html`, then
-`node scripts/generateSeoPages.js --city <slug> --type paseo-2h`. The European cities have
+files (test/citiesParity.test.js enforces it), `cityDataEn.js` and the `en` field in
+`constants/cities.js` (test/i18n.test.js), the link lists in `client/index.html` and
+`client/en/index.html`, then `node scripts/generateSeoPages.js --city <slug> --type paseo-2h`
+and `npm run seo:translate -- --city <slug>`. The European cities have
 the landing and the 2-hour page only, no gastro page.
 
 The 2-hour pages also carry practical detail built at render time from the stored stops
@@ -108,6 +111,49 @@ hours, prices or "worth going inside"**, because nothing stored can back them up
 photo and "Wikipedia" link come from its own article's Spanish version, resolved in the
 background by `warmStopMedia()` (startup + daily, one request every 700 ms). **Never resolve
 them inside the request**: six pages opened together drew a 429 from Wikimedia for every stop.
+
+### Two languages: Spanish at the root, English under `/en/` (since 2026-11)
+The language is the URL's, fixed per page load; there is no in-page switch, only a link to
+the same page in the other language (`otherLanguageHref`).
+
+| Spanish | English |
+|---|---|
+| `/` | `/en/` |
+| `/ciudad/sevilla` | `/en/city/seville` |
+| `/ciudad/sevilla/en-2-horas-a-pie` | `/en/city/seville/2-hour-walk` |
+| `/privacidad`, `/terminos` | `/en/privacy`, `/en/terms` |
+| `/r/<slug>` | `/en/r/<slug>` |
+
+- **Templates.** Vite builds two entry pages sharing one bundle: `client/index.html` and
+  `client/en/index.html` (a translated copy: head, JSON-LD, prerender block). The server
+  builds every `/en/` page from `dist/en/index.html`. **A change to one template's head or
+  prerender block has to be made in the other**; `assertIndexPatterns` checks both at startup.
+- **Client strings.** `client/src/i18n/index.js`: the app reads `<html lang>` once.
+  `t('texto en español')` is gettext-style, the Spanish string is the key and
+  `i18n/en/*.js` hold the English. Long prose with markup uses `isEn ? … : …` instead, and the
+  legal documents are separate components (`LegalDocsEn.jsx`). **Every new visible string
+  goes through `t()` and gets an entry**: `test/i18n.test.js` fails otherwise. Links use
+  `homePath()`, `cityPath(slug)`, `legalPath()`, `sharePath()`, never a hard-coded path.
+  Numbers go through `lib/format.js` (decimal comma in Spanish, point in English).
+- **API.** English pages send `?lang=en` on every call (`services/api.js`); `apiLang(req)`
+  reads it and nothing else is recognised, because the value reaches cache keys. It selects
+  the Wikipedia edition for descriptions (`wikipediaTitleIn`), the language the LLM is asked
+  to write in, the English fallback templates, the geocoder's language and the error
+  messages (`say(req, es, en)`). POI names stay local in both languages. Google's text
+  search stays in Spanish on purpose: it exists to match names.
+- **City pages.** `cityDataEn.js` is the English edition of `cityData.js`, keyed by the
+  Spanish slug (which stays the id everywhere: database, client photo list,
+  `window.__CITY__.slug`). `seoPagesEn.js` renders the English pages; it is a separate module
+  on purpose, so the Spanish builders and their gates are untouched.
+- **2-hour pages.** The English one is never generated: it is the published Spanish page
+  translated by `npm run seo:translate` and stored as page type `paseo-2h-en`. Same stops,
+  order, coordinates and distance; stop names are the title of each stop's own English
+  Wikipedia article when it has one. **After regenerating a Spanish page, run
+  `npm run seo:translate`** (it skips pages already newer than their original). There are no
+  English gastro pages.
+- **hreflang.** Both templates carry the pair for the two homes; `setAlternates` rewrites it
+  on every page that exists in both languages and removes it elsewhere (gastro pages, shared
+  routes, 404s, a 2-hour page not yet translated). `x-default` is the English URL.
 
 ### Backend (server.js)
 - `randomtripgenerator.onrender.com` still serves a full copy of the site. **Do not redirect

@@ -5,6 +5,7 @@ import { spotIcon, usePinSpread, ROUTE_LINE } from './routePins';
 import { OSM_TILE_PROPS } from './osmTiles';
 import { iconSvg } from '../../lib/icons';
 import { SHEET_HALF_OFFSET } from './ExploreSheet';
+import { t } from '../../i18n/index.js';
 
 const USER_ICON = L.divIcon({
   className: 'xp-user-marker',
@@ -115,7 +116,7 @@ export default function ExploreMap({
         <FitController origin={origin} places={places} stage={stage} />
 
         <Marker position={[origin.lat, origin.lng]} icon={USER_ICON} zIndexOffset={500}>
-          <Popup><b>Estás aquí</b></Popup>
+          <Popup><b>{t('Estás aquí')}</b></Popup>
         </Marker>
 
         <SpotMarkers

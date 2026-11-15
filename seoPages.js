@@ -802,6 +802,24 @@ function injectSeoContent(html, block, city, walk = null) {
     .replace('</head>', `<script>window.__CITY__=${payload};</script>\n</head>`);
 }
 
+// The hreflang links. Both templates carry the three for the two homes; every
+// other page either has a counterpart in the other language, and gets its own
+// pair, or has none, and gets them removed. Leaving the home's pair on a city
+// page would tell Google that page's translation is the homepage.
+// x-default is the English page: it is the one a reader of neither language
+// can use.
+const ALTERNATE_LINK_RE = /[ \t]*<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/>\r?\n?/g;
+
+function setAlternates(html, urls) {
+  const stripped = html.replace(ALTERNATE_LINK_RE, '');
+  if (!urls || !urls.es || !urls.en) return stripped;
+  const links =
+    `  <link rel="alternate" hreflang="es" href="${urls.es}" />\n` +
+    `  <link rel="alternate" hreflang="en" href="${urls.en}" />\n` +
+    `  <link rel="alternate" hreflang="x-default" href="${urls.en}" />\n`;
+  return stripped.replace('</head>', `${links}</head>`);
+}
+
 function assertIndexPatterns(indexHtml) {
   const patterns = [
     ['title', /<title>[\s\S]*?<\/title>/],
@@ -881,6 +899,15 @@ module.exports = {
   buildVariantSeoBlock,
   walkLegs,
   walkFaq,
+  walkPayload,
+  setAlternates,
+  // Shared with seoPagesEn.js, which renders the same pages in English.
+  metersBetween,
+  hasCoords,
+  walkMinutes,
+  normalizeText,
+  STREET_FACTOR,
+  AFFILIATE_IDS,
   assertIndexPatterns,
   getPublishedPage,
   listPublishedPages,

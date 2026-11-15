@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { t } from '../../i18n/index.js';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -18,13 +19,13 @@ export default class ErrorBoundary extends Component {
     if (this.state.hasError) {
       return (
         <div className="error-boundary">
-          <h2>Algo salió mal</h2>
-          <p>Ha ocurrido un error inesperado.</p>
+          <h2>{t('Algo salió mal')}</h2>
+          <p>{t('Ha ocurrido un error inesperado.')}</p>
           <button onClick={() => this.setState({ hasError: false })}>
-            Reintentar
+            {t('Reintentar')}
           </button>
           <button onClick={() => window.location.reload()}>
-            Recargar página
+            {t('Recargar página')}
           </button>
         </div>
       );

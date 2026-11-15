@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { SEO_CITIES } from '../../constants/cities';
 import WalkPreviewMap from './WalkPreviewMap';
 import { formatKm } from '../../lib/format';
+import { t } from '../../i18n/index.js';
 
 // What a visitor arriving from Google at /ciudad/madrid should get: that city,
 // not the generic homepage asking for GPS permission.
@@ -59,58 +60,55 @@ export default function CityLanding({ city, onExplore, walk = null, onWalk }) {
             sizes="(min-width: 760px) 720px, 100vw"
             width="1200"
             height="750"
-            alt={`Vista de ${city.name}`}
+            alt={t('Vista de {city}', { city: city.name })}
             fetchPriority="high"
             decoding="async"
           />
           <figcaption>
-            Foto: {photo.photoBy && photo.photoBy !== 'Unsplash' ? `${photo.photoBy} / ` : ''}Unsplash
+            {t('Foto:')} {photo.photoBy && photo.photoBy !== 'Unsplash' ? `${photo.photoBy} / ` : ''}Unsplash
           </figcaption>
         </figure>
       )}
       {walk ? (
         <div className="city-landing-cta">
           <p className="city-landing-kicker">
-            {walk.stops.length} paradas
+            {t('{n} paradas', { n: walk.stops.length })}
             {walk.distanceM ? ` · ${formatKm(walk.distanceM)}` : ''}
             {/* "con visitas": the route view right after shows walking time alone
                 (Toledo: 50 min), and two bare figures read as a contradiction. */}
-            {' · '}unas 2 horas con visitas
+            {' · '}{t('unas 2 horas con visitas')}
           </p>
-          <h1 className="city-landing-title">{title || `Qué ver en ${city.name} en 2 horas a pie`}</h1>
+          <h1 className="city-landing-title">{title || t('Qué ver en {city} en 2 horas a pie', { city: city.name })}</h1>
           <button type="button" className="city-cta" onClick={onWalk}>
-            Hacer esta ruta ahora
+            {t('Hacer esta ruta ahora')}
             <Arrow />
           </button>
           <p className="city-landing-note">
-            Te la abrimos en el mapa con las paradas de esta página, en orden. Al empezar
-            el paseo te avisamos al llegar a cada una y te mandamos a Google Maps para el
-            siguiente tramo.
+            {t('Te la abrimos en el mapa con las paradas de esta página, en orden. Al empezar el paseo te avisamos al llegar a cada una y te mandamos a Google Maps para el siguiente tramo.')}
           </p>
           <button
             type="button"
             className="city-cta-alt"
             onClick={() => onExplore('sitios', { location: city })}
           >
-            O genera otra ruta por {city.name}
+            {t('O genera otra ruta por {city}', { city: city.name })}
           </button>
           <WalkPreviewMap stops={walk.stops} cityName={city.name} onOpen={onWalk} />
         </div>
       ) : (
         <div className="city-landing-cta">
-          <p className="city-landing-kicker">A pie · {city.name}</p>
-          <h1 className="city-landing-title">{title || `Qué visitar en ${city.name}`}</h1>
+          <p className="city-landing-kicker">{t('A pie · {city}', { city: city.name })}</p>
+          <h1 className="city-landing-title">{title || t('Qué visitar en {city}', { city: city.name })}</h1>
           <button
             type="button"
             className="city-cta"
             onClick={() => onExplore('sitios', { location: city })}
           >
-            Generar mi ruta por {city.name}
+            {t('Generar mi ruta por {city}', { city: city.name })}
             <Arrow />
           </button>
           <p className="city-landing-note">
-            Lugares reales alrededor del centro de {city.name}, ordenados
-            para recorrerlos andando. Gratis y sin registro.
+            {t('Lugares reales alrededor del centro de {city}, ordenados para recorrerlos andando. Gratis y sin registro.', { city: city.name })}
           </p>
         </div>
       )}

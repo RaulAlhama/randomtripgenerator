@@ -3,6 +3,7 @@ import { typeIcons, typeLabels } from '../../constants/poi';
 import { formatDecimal } from '../../lib/format';
 import { cssUrl } from '../../lib/cssUrl';
 import Icon from '../ui/Icon';
+import { t } from '../../i18n/index.js';
 
 function HeartIcon() {
   return (
@@ -15,7 +16,7 @@ function HeartIcon() {
 function SavedCard({ item, onRemove }) {
   const isRestaurant = item.kind === 'restaurant';
   const icon = isRestaurant ? 'utensils' : (typeIcons[item.type] || typeIcons.default);
-  const chip = isRestaurant ? 'Restaurante' : (typeLabels[item.type] || typeLabels.default);
+  const chip = isRestaurant ? t('Restaurante') :(typeLabels[item.type] || typeLabels.default);
 
   return (
     <article className="saved-card">
@@ -29,7 +30,7 @@ function SavedCard({ item, onRemove }) {
           type="button"
           className="saved-card-heart"
           onClick={() => onRemove(item.key)}
-          aria-label="Quitar de guardados"
+          aria-label={t('Quitar de guardados')}
         >
           <HeartIcon />
         </button>
@@ -45,7 +46,7 @@ function SavedCard({ item, onRemove }) {
         {item.address && <p className="saved-card-sub">{item.address}</p>}
         {isRestaurant && item.mapsUrl && (
           <a className="saved-card-link" href={item.mapsUrl} target="_blank" rel="noopener noreferrer">
-            Encontrar lugar
+            {t('Encontrar lugar')}
           </a>
         )}
       </div>
@@ -62,12 +63,12 @@ export default function SavedView() {
   if (saved.length === 0) {
     return (
       <section className="saved-view">
-        <h2 className="saved-view-title">Guardados</h2>
+        <h2 className="saved-view-title">{t('Guardados')}</h2>
         <div className="saved-empty">
           <div className="saved-empty-icon"><Icon name="heart" size={30} /></div>
-          <p className="saved-empty-title">Aún no has guardado nada</p>
+          <p className="saved-empty-title">{t('Aún no has guardado nada')}</p>
           <p className="saved-empty-sub">
-            Toca el corazón en cualquier sitio o restaurante para guardarlo aquí y tenerlo a mano.
+            {t('Toca el corazón en cualquier sitio o restaurante para guardarlo aquí y tenerlo a mano.')}
           </p>
         </div>
       </section>
@@ -76,11 +77,11 @@ export default function SavedView() {
 
   return (
     <section className="saved-view">
-      <h2 className="saved-view-title">Guardados</h2>
+      <h2 className="saved-view-title">{t('Guardados')}</h2>
 
       {places.length > 0 && (
         <>
-          <h3 className="saved-group-title">Sitios · {places.length}</h3>
+          <h3 className="saved-group-title">{t('Sitios · {n}', { n: places.length })}</h3>
           <div className="saved-grid">
             {places.map((item) => (
               <SavedCard key={item.key} item={item} onRemove={removeSaved} />
@@ -91,7 +92,7 @@ export default function SavedView() {
 
       {restaurants.length > 0 && (
         <>
-          <h3 className="saved-group-title">Restaurantes · {restaurants.length}</h3>
+          <h3 className="saved-group-title">{t('Restaurantes · {n}', { n: restaurants.length })}</h3>
           <div className="saved-grid">
             {restaurants.map((item) => (
               <SavedCard key={item.key} item={item} onRemove={removeSaved} />

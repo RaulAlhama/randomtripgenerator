@@ -1,3 +1,5 @@
+import { t } from '../../i18n/index.js';
+
 // Honest credibility band: claims that are true regardless of traffic
 // (no fabricated counters or testimonials). Reinforces the real
 // differentiators vs generic "AI trip planner" wrappers.
@@ -7,8 +9,8 @@
 // what the visitor is told is what they get, not what it is built with.
 const ITEMS = [
   {
-    title: 'Lugares reales',
-    text: 'Sitios que existen, ninguno inventado.',
+    title: t('Lugares reales'),
+    text: t('Sitios que existen, ninguno inventado.'),
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1 1 18 0z" />
@@ -17,8 +19,8 @@ const ITEMS = [
     ),
   },
   {
-    title: 'Fotos y valoraciones',
-    text: 'Con los horarios de cada sitio.',
+    title: t('Fotos y valoraciones'),
+    text: t('Con los horarios de cada sitio.'),
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -28,8 +30,8 @@ const ITEMS = [
     ),
   },
   {
-    title: 'Gratis, sin fricción',
-    text: 'Sin registro ni anuncios.',
+    title: t('Gratis, sin fricción'),
+    text: t('Sin registro ni anuncios.'),
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8" />
@@ -41,7 +43,7 @@ const ITEMS = [
 
 export default function TrustBand() {
   return (
-    <section className="trust-band" aria-label="Por qué RandomTrip">
+    <section className="trust-band" aria-label={t('Por qué RandomTrip')}>
       <ul className="trust-band-grid">
         {ITEMS.map((item) => (
           <li className="trust-band-item" key={item.title}>

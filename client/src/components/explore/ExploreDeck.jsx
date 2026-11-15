@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../../i18n/index.js';
 
 // Full-screen horizontal card deck. Controlled: the parent owns `index` and
 // receives changes via `onIndexChange`, so it can advance the deck itself
@@ -81,7 +82,7 @@ export default function ExploreDeck({
         className="xp-deck-arrow xp-deck-arrow-prev"
         onClick={() => go(index - 1)}
         disabled={index === 0}
-        aria-label="Sitio anterior"
+        aria-label={t('Sitio anterior')}
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
       </button>
@@ -90,7 +91,7 @@ export default function ExploreDeck({
         className="xp-deck-arrow xp-deck-arrow-next"
         onClick={() => go(index + 1)}
         disabled={index === count - 1}
-        aria-label="Siguiente sitio"
+        aria-label={t('Siguiente sitio')}
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
       </button>

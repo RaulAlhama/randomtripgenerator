@@ -4,6 +4,7 @@ import { track } from '../services/analytics';
 import { useToast } from './ToastContext';
 import { useRoutes } from './RoutesContext';
 import { WEATHER_CODES } from '../constants/weather';
+import { t, LOCALE, sharePath } from '../i18n/index.js';
 
 // Action types
 const SET_SEARCH_LOCATION = 'SET_SEARCH_LOCATION';
@@ -60,11 +61,11 @@ const initialState = {
 // Progress stages — message shown when progress reaches each threshold.
 // Sorted ascending by pct.
 const PROGRESS_STAGES = [
-  { pct: 0,  msg: 'Preparando tu ruta...' },
-  { pct: 15, msg: 'Buscando lugares interesantes cerca...' },
-  { pct: 40, msg: 'Consultando fotos y detalles de cada sitio...' },
-  { pct: 65, msg: 'Diseñando la mejor ruta para ti...' },
-  { pct: 85, msg: 'Últimos retoques...' },
+  { pct: 0,  msg: t('Preparando tu ruta...') },
+  { pct: 15, msg: t('Buscando lugares interesantes cerca...') },
+  { pct: 40, msg: t('Consultando fotos y detalles de cada sitio...') },
+  { pct: 65, msg: t('Diseñando la mejor ruta para ti...') },
+  { pct: 85, msg: t('Últimos retoques...') },
 ];
 
 function messageForProgress(pct) {
@@ -156,9 +157,9 @@ const TripContext = createContext(null);
 // does it. Denied gets its own words because "Reintentar" can't fix it: the
 // browser remembers the answer and won't ask again.
 export const LOCATION_ERRORS = {
-  unsupported: 'Tu navegador no nos deja ver tu ubicación. Busca una ciudad para ver sus sitios.',
-  denied: 'No tenemos permiso para ver tu ubicación. Actívalo en los ajustes del navegador o busca una ciudad.',
-  failed: 'No hemos podido situarte. Vuelve a intentarlo o busca una ciudad.',
+  unsupported: t('Tu navegador no nos deja ver tu ubicación. Busca una ciudad para ver sus sitios.'),
+  denied: t('No tenemos permiso para ver tu ubicación. Actívalo en los ajustes del navegador o busca una ciudad.'),
+  failed: t('No hemos podido situarte. Vuelve a intentarlo o busca una ciudad.'),
 };
 export const isLocationError = (message) => Object.values(LOCATION_ERRORS).includes(message);
 
@@ -202,11 +203,11 @@ function parseWeather(data) {
   const current = data.current;
   const daily = data.daily;
   const code = current.weather_code;
-  const weather = WEATHER_CODES[code] || { icon: 'thermometer', desc: 'Desconocido' };
+  const weather = WEATHER_CODES[code] || { icon: 'thermometer', desc: t('Desconocido') };
 
   // Extract sunrise/sunset times (HH:MM)
-  const sunrise = daily?.sunrise?.[0] ? new Date(daily.sunrise[0]).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : null;
-  const sunset = daily?.sunset?.[0] ? new Date(daily.sunset[0]).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : null;
+  const sunrise = daily?.sunrise?.[0] ? new Date(daily.sunrise[0]).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : null;
+  const sunset = daily?.sunset?.[0] ? new Date(daily.sunset[0]).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : null;
 
   return {
     icon: weather.icon,
@@ -327,11 +328,11 @@ export function TripProvider({ children }) {
       let location;
       if (effectiveLocationMode === 'search') {
         if (!effectiveSearchLocation) {
-          throw new Error('Busca y selecciona una ciudad primero');
+          throw new Error(t('Busca y selecciona una ciudad primero'));
         }
         location = effectiveSearchLocation;
       } else {
-        dispatch({ type: SET_STATUS, payload: 'Ubicando tu posición...' });
+        dispatch({ type: SET_STATUS, payload: t('Ubicando tu posición...') });
         location = await getUserLocation();
       }
 
@@ -359,12 +360,12 @@ export function TripProvider({ children }) {
       if (cancelled()) return; // overlay was closed mid-search — drop the result
 
       if (!tripData.places || tripData.places.length === 0) {
-        throw new Error('No se encontraron lugares para esta ubicación');
+        throw new Error(t('No se encontraron lugares para esta ubicación'));
       }
 
       const candidates = tripData.places;
       const trip = {
-        city: tripData.city || location.name || 'la zona',
+        city: tripData.city || location.name || t('la zona'),
         country: tripData.country || location.country || '',
         places: candidates, // map renders the full pool in candidates stage
         origin_lat: location.lat,
@@ -416,8 +417,8 @@ export function TripProvider({ children }) {
       // controller a cancellation does, but it must not fail silently.
       if (!timedOut && (error?.name === 'AbortError' || cancelled())) return;
       const msg = timedOut
-        ? 'La búsqueda está tardando demasiado. Puede ser cosa de la conexión: vuelve a intentarlo.'
-        : (error.message || 'No hemos podido generar la ruta. Vuelve a intentarlo.');
+        ? t('La búsqueda está tardando demasiado. Puede ser cosa de la conexión: vuelve a intentarlo.')
+        : (error.message || t('No hemos podido generar la ruta. Vuelve a intentarlo.'));
       if (!timedOut) console.error('Error al generar candidatos:', error);
       dispatch({ type: SET_ERROR, payload: msg });
       dispatch({ type: SET_STATUS, payload: null });
@@ -443,10 +444,10 @@ export function TripProvider({ children }) {
   async function buildRouteInternal(trip, candidates, selectedKeys, theme, transport, origin, cancelled = () => false) {
     const selectedPlaces = candidates.filter(p => selectedKeys.has(poiKey(p)));
     if (selectedPlaces.length < 2) {
-      throw new Error('Selecciona al menos 2 sitios para crear la ruta');
+      throw new Error(t('Selecciona al menos 2 sitios para crear la ruta'));
     }
 
-    dispatch({ type: SET_STATUS, payload: 'Calculando la ruta en el mapa...' });
+    dispatch({ type: SET_STATUS, payload: t('Calculando la ruta en el mapa...') });
     const routeData = await fetchRouteData(origin.lat, origin.lng, selectedPlaces, transport);
     if (cancelled()) return; // overlay closed while the route was being calculated
 
@@ -488,7 +489,7 @@ export function TripProvider({ children }) {
   const buildRouteFromSelection = useCallback(async () => {
     if (!state.candidates || !state.currentTrip) return;
     if (state.selectedKeys.size < 2) {
-      showToast('Selecciona al menos 2 sitios para crear la ruta', 'error');
+      showToast(t('Selecciona al menos 2 sitios para crear la ruta'), 'error');
       return;
     }
     const myGenId = genIdRef.current;
@@ -511,7 +512,7 @@ export function TripProvider({ children }) {
     } catch (error) {
       if (cancelled()) return; // overlay closed — ignore
       console.error('Error al construir la ruta:', error);
-      const msg = error.message || 'No se pudo calcular la ruta';
+      const msg = error.message || t('No se pudo calcular la ruta');
       showToast(msg, 'error');
       dispatch({ type: SET_GENERATING, payload: false });
       dispatch({ type: SET_PROGRESS, payload: 0 });
@@ -546,7 +547,7 @@ export function TripProvider({ children }) {
     const cancelled = () => myGenId !== genIdRef.current;
 
     const trip = {
-      city: route.city || 'la zona',
+      city: route.city || t('la zona'),
       country: route.country || '',
       places,
       origin_lat: origin.lat,
@@ -609,7 +610,7 @@ export function TripProvider({ children }) {
     const trip = state.currentTrip;
     if (!trip || !trip.places || trip.places.length === 0) return;
 
-    const city = trip.city || 'la zona';
+    const city = trip.city || t('la zona');
     try {
       let slug = trip.shareSlug;
       if (!slug) {
@@ -627,14 +628,14 @@ export function TripProvider({ children }) {
         dispatch({ type: SET_TRIP, payload: { ...trip, shareSlug: slug } });
       }
 
-      const url = `${window.location.origin}/r/${slug}`;
+      const url = `${window.location.origin}${sharePath(slug)}`;
       track('share_clicked', { city, stops: trip.places.length });
 
       if (navigator.share) {
         try {
           await navigator.share({
-            title: `Ruta por ${city} — RandomTrip`,
-            text: `Mi ruta por ${city}: ${trip.places.length} paradas`,
+            title: t('Ruta por {city} — RandomTrip', { city }),
+            text: t('Mi ruta por {city}: {n} paradas', { city, n: trip.places.length }),
             url,
           });
           return;
@@ -645,13 +646,13 @@ export function TripProvider({ children }) {
       }
       try {
         await navigator.clipboard.writeText(url);
-        showToast('Enlace de la ruta copiado', 'success');
+        showToast(t('Enlace de la ruta copiado'), 'success');
       } catch {
-        showToast(`Tu enlace: ${url}`, 'info');
+        showToast(t('Tu enlace: {url}', { url }), 'info');
       }
     } catch (error) {
       console.error('Error al compartir:', error);
-      showToast(error.message || 'No se pudo crear el enlace', 'error');
+      showToast(error.message || t('No se pudo crear el enlace'), 'error');
     }
   }, [state.currentTrip, state.routeDistance, state.routeDuration, showToast]);
 
@@ -664,17 +665,17 @@ export function TripProvider({ children }) {
     try {
       dispatch({ type: SET_ERROR, payload: null });
       dispatch({ type: SET_GENERATING, payload: true });
-      dispatch({ type: SET_STATUS, payload: 'Cargando la ruta compartida…' });
+      dispatch({ type: SET_STATUS, payload: t('Cargando la ruta compartida…') });
       sim.start();
 
       const shared = await fetchSharedTrip(slug);
       const places = Array.isArray(shared.places) ? shared.places : [];
-      if (places.length < 2) throw new Error('Esta ruta ya no está disponible');
+      if (places.length < 2) throw new Error(t('Esta ruta ya no está disponible'));
       const origin = { lat: shared.origin_lat, lng: shared.origin_lng };
       const transport = shared.transport || 'walking';
 
       const trip = {
-        city: shared.city || 'la zona',
+        city: shared.city || t('la zona'),
         country: shared.country || '',
         places,
         origin_lat: origin.lat,
@@ -711,7 +712,7 @@ export function TripProvider({ children }) {
       dispatch({ type: SET_GENERATING, payload: false });
       dispatch({ type: SET_STATUS, payload: null });
       dispatch({ type: SET_PROGRESS, payload: 0 });
-      dispatch({ type: SET_ERROR, payload: error.message || 'Esta ruta ya no está disponible' });
+      dispatch({ type: SET_ERROR, payload: error.message || t('Esta ruta ya no está disponible') });
     }
   }, []);
 

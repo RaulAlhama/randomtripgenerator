@@ -1,10 +1,11 @@
 import { formatDecimal } from '../../lib/format';
 import { cssUrl } from '../../lib/cssUrl';
 import Icon from '../ui/Icon';
+import { t } from '../../i18n/index.js';
 
 // Horizontal strip of nearby restaurants. The first slot carries a highlight
 // badge — this is the placement that can later become sponsored inventory.
-export default function RestaurantStrip({ restaurants, title = 'Dónde comer cerca' }) {
+export default function RestaurantStrip({ restaurants, title = t('Dónde comer cerca') }) {
   if (!restaurants?.length) return null;
 
   return (
@@ -13,7 +14,7 @@ export default function RestaurantStrip({ restaurants, title = 'Dónde comer cer
         <span className="xp-rest-title">
           <Icon name="utensils" size={16} /> {title}
         </span>
-        <span className="xp-rest-note">por valoración</span>
+        <span className="xp-rest-note">{t('por valoración')}</span>
       </div>
       <div className="xp-rest-row">
         {restaurants.slice(0, 8).map((r, i) => (
@@ -29,8 +30,8 @@ export default function RestaurantStrip({ restaurants, title = 'Dónde comer cer
               style={r.photoUrl ? { backgroundImage: cssUrl(r.photoUrl) } : undefined}
             >
               {!r.photoUrl && <Icon className="xp-rest-photo-icon" name="utensils" size={26} strokeWidth={1.6} />}
-              {i === 0 && <span className="xp-rest-badge">Top valorado</span>}
-              {r.openNow === true && <span className="xp-rest-open">Abierto</span>}
+              {i === 0 && <span className="xp-rest-badge">{t('Top valorado')}</span>}
+              {r.openNow === true && <span className="xp-rest-open">{t('Abierto')}</span>}
             </div>
             <div className="xp-rest-info">
               <span className="xp-rest-name">{r.name}</span>

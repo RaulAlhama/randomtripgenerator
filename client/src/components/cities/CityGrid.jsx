@@ -1,4 +1,5 @@
 import { SEO_CITIES } from '../../constants/cities';
+import { t, cityPath, cityName, cityCountry } from '../../i18n/index.js';
 
 // One section where there were two. The auto-scrolling carousel and the row of
 // city chips were the same offer twice — "pick a city" — and the chips were
@@ -20,19 +21,18 @@ const photo = (id, w, h) =>
 // Spain first, then the rest of Europe: a visitor looks for their city under
 // its heading instead of scanning forty tiles.
 const GROUPS = [
-  { title: 'España', cities: SEO_CITIES.filter((c) => !c.country) },
-  { title: 'Europa', cities: SEO_CITIES.filter((c) => c.country) },
+  { title: t('España'), cities: SEO_CITIES.filter((c) => !c.country) },
+  { title: t('Europa'), cities: SEO_CITIES.filter((c) => c.country) },
 ].filter((g) => g.cities.length);
 
 export default function CityGrid() {
   return (
     <section className="city-grid-section" id="inspiracion" aria-labelledby="city-grid-title">
       <div className="city-grid-head">
-        <span className="city-grid-eyebrow">Ciudades</span>
-        <h2 id="city-grid-title">Rutas ya preparadas</h2>
+        <span className="city-grid-eyebrow">{t('Ciudades')}</span>
+        <h2 id="city-grid-title">{t('Rutas ya preparadas')}</h2>
         <p>
-          Un paseo de dos horas por el centro, con lugares reales. Para cuando
-          no estás donde quieres pasear.
+          {t('Un paseo de dos horas por el centro, con lugares reales. Para cuando no estás donde quieres pasear.')}
         </p>
       </div>
 
@@ -42,18 +42,18 @@ export default function CityGrid() {
           <ul className="city-grid">
             {group.cities.map((c) => (
               <li key={c.slug}>
-                <a className="city-tile" href={`/ciudad/${c.slug}`}>
+                <a className="city-tile" href={cityPath(c.slug)}>
                   <img
                     className="city-tile-photo"
                     src={photo(c.photo, 480, 320)}
-                    alt={`${c.name}, ${c.country || 'España'}`}
-                    title={c.photoBy ? `Foto de ${c.photoBy} · Unsplash` : undefined}
+                    alt={`${cityName(c.slug, c.name)}, ${cityCountry(c.slug)}`}
+                    title={c.photoBy ? t('Foto de {name} · Unsplash', { name: c.photoBy }) : undefined}
                     width="480"
                     height="320"
                     loading="lazy"
                     decoding="async"
                   />
-                  <span className="city-tile-name">{c.name}</span>
+                  <span className="city-tile-name">{cityName(c.slug, c.name)}</span>
                 </a>
               </li>
             ))}

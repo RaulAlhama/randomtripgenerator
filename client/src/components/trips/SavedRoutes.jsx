@@ -4,17 +4,18 @@ import { useToast } from '../../context/ToastContext';
 import { track } from '../../services/analytics';
 import { formatKm as kmLabel } from '../../lib/format';
 import Icon from '../ui/Icon';
+import { t, LOCALE } from '../../i18n/index.js';
 
 function formatWhen(ts) {
   if (!ts) return '';
   const d = new Date(ts);
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
-  if (sameDay) return `hoy, ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  if (sameDay) return t('hoy, {time}', { time: d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) });
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return 'ayer';
-  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  if (d.toDateString() === yesterday.toDateString()) return t('ayer');
+  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 }
 
 function formatKm(m) {
@@ -37,7 +38,7 @@ export default function SavedRoutes({ onOpenRoute, onExplore }) {
 
   const handleDelete = useCallback((route) => {
     removeRoute(route.id);
-    showToast('Ruta eliminada', 'success');
+    showToast(t('Ruta eliminada'), 'success');
   }, [removeRoute, showToast]);
 
   const merged = [...routes].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -45,15 +46,15 @@ export default function SavedRoutes({ onOpenRoute, onExplore }) {
   if (merged.length === 0) {
     return (
       <section className="saved-view">
-        <h2 className="saved-view-title">Tus rutas</h2>
+        <h2 className="saved-view-title">{t('Tus rutas')}</h2>
         <div className="saved-empty">
           <div className="saved-empty-icon"><Icon name="route" size={30} /></div>
-          <p className="saved-empty-title">Aún no has creado ninguna ruta</p>
+          <p className="saved-empty-title">{t('Aún no has creado ninguna ruta')}</p>
           <p className="saved-empty-sub">
-            Genera una ruta a pie con los mejores sitios a tu alrededor y se guardará aquí sola.
+            {t('Genera una ruta a pie con los mejores sitios a tu alrededor y se guardará aquí sola.')}
           </p>
           <button type="button" className="btn btn-primary" onClick={() => onExplore('sitios')}>
-            Generar mi ruta
+            {t('Generar mi ruta')}
           </button>
         </div>
       </section>
@@ -62,9 +63,9 @@ export default function SavedRoutes({ onOpenRoute, onExplore }) {
 
   return (
     <section className="saved-view">
-      <h2 className="saved-view-title">Tus rutas</h2>
+      <h2 className="saved-view-title">{t('Tus rutas')}</h2>
       <p className="saved-view-sub">
-        Se guardan en este dispositivo, sin necesidad de cuenta.
+        {t('Se guardan en este dispositivo, sin necesidad de cuenta.')}
       </p>
 
       <ul className="rt-list">
@@ -85,7 +86,7 @@ export default function SavedRoutes({ onOpenRoute, onExplore }) {
               >
                 <span className="rt-city">{route.city}</span>
                 <span className="rt-meta">
-                  {[`${route.places.length} paradas`, km, min].filter(Boolean).join(' · ')}
+                  {[t('{n} paradas', { n: route.places.length }), km, min].filter(Boolean).join(' · ')}
                   {when && <span className="rt-when"> · {when}</span>}
                 </span>
                 <span className="rt-preview">{preview}</span>
@@ -94,7 +95,7 @@ export default function SavedRoutes({ onOpenRoute, onExplore }) {
                 type="button"
                 className="rt-delete btn-icon"
                 onClick={() => handleDelete(route)}
-                aria-label={`Eliminar la ruta por ${route.city}`}
+                aria-label={t('Eliminar la ruta por {city}', { city: route.city })}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                   <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />

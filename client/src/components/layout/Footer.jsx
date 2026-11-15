@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { t, isEn, legalPath, otherLanguageHref } from '../../i18n/index.js';
+import { PrivacyDocEn, TermsDocEn } from './LegalDocsEn';
 
 // Fill these in before treating the legal texts as final — they appear verbatim
 // in the Privacy/Terms modals, and a review notice is shown while they're unset.
 const LEGAL_OWNER = 'Raúl García Alcaraz';
 const LEGAL_EMAIL = 'raulgar3600@gmail.com';
 const LEGAL_UPDATED = '14 de noviembre de 2026';
+// The same date as LEGAL_UPDATED, for the English documents: change both together.
+const LEGAL_UPDATED_EN = 'November 14, 2026';
 const LEGAL_NEEDS_REVIEW = LEGAL_OWNER.startsWith('[') || LEGAL_EMAIL.startsWith('[');
 
 function LegalModal({ title, onClose, children }) {
@@ -59,7 +63,7 @@ function LegalModal({ title, onClose, children }) {
       >
         <div className="legal-modal-header">
           <h2>{title}</h2>
-          <button className="legal-modal-close btn-icon" onClick={onClose} aria-label="Cerrar" ref={closeRef}>
+          <button className="legal-modal-close btn-icon" onClick={onClose} aria-label={t('Cerrar')} ref={closeRef}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -71,6 +75,14 @@ function LegalModal({ title, onClose, children }) {
 
 function ReviewNotice() {
   if (!LEGAL_NEEDS_REVIEW) return null;
+  if (isEn) {
+    return (
+      <p className="legal-review-notice">
+        <strong>Still to be completed:</strong> replace the data controller and the contact email
+        in <code>Footer.jsx</code> before treating these texts as final.
+      </p>
+    );
+  }
   return (
     <p className="legal-review-notice">
       <strong>Pendiente de completar:</strong> sustituye el responsable y el email de contacto
@@ -81,8 +93,13 @@ function ReviewNotice() {
 
 // Exported so /privacidad and /terminos can render the same text as a full page.
 // One source of truth: a second server-side copy is how legal pages end up
-// contradicting each other.
+// contradicting each other. The English site gets the translation in
+// LegalDocsEn.jsx, fed the same owner, email and date: a change to the Spanish
+// text below has to be made there too.
+const LEGAL_EN_PROPS = { owner: LEGAL_OWNER, email: LEGAL_EMAIL, updated: LEGAL_UPDATED_EN };
+
 export function PrivacyDoc() {
+  if (isEn) return <PrivacyDocEn {...LEGAL_EN_PROPS} notice={<ReviewNotice />} />;
   return (
     <div className="legal-doc">
       <ReviewNotice />
@@ -175,6 +192,7 @@ export function PrivacyDoc() {
 }
 
 export function TermsDoc() {
+  if (isEn) return <TermsDocEn {...LEGAL_EN_PROPS} notice={<ReviewNotice />} />;
   return (
     <div className="legal-doc">
       <ReviewNotice />
@@ -257,12 +275,15 @@ export default function Footer() {
               <img src="/icons/logo-mark.png" alt="" width="26" height="26" decoding="async" />
               RandomTrip
             </span>
-            <p>Rutas turísticas a pie generadas en segundos: detecta dónde estás y traza un itinerario por lugares reales, con fotos, valoraciones y horarios. Gratis y sin registro, en tu ciudad o en cualquier otra del mundo.</p>
+            <p>{t('Rutas turísticas a pie generadas en segundos: detecta dónde estás y traza un itinerario por lugares reales, con fotos, valoraciones y horarios. Gratis y sin registro, en tu ciudad o en cualquier otra del mundo.')}</p>
           </div>
           <div className="footer-links">
             <div className="footer-links-group">
-              <h4>Producto</h4>
-              <a href="#inspiracion">Inspiración</a>
+              <h4>{t('Producto')}</h4>
+              <a href="#inspiracion">{t('Inspiración')}</a>
+              <a href={otherLanguageHref()} hrefLang={isEn ? 'es' : 'en'} lang={isEn ? 'es' : 'en'}>
+                {isEn ? 'Español' : 'English'}
+              </a>
             </div>
             <div className="footer-links-group">
               <h4>Legal</h4>
@@ -270,31 +291,31 @@ export default function Footer() {
                   copied and given to an affiliate signup form — and a modifier
                   click or a crawler follows it. A plain left click still opens
                   the modal, which is nicer than a full page load. */}
-              <a href="/privacidad" className="footer-link-btn" onClick={openLegal('privacidad')}>Privacidad</a>
-              <a href="/terminos" className="footer-link-btn" onClick={openLegal('terminos')}>Términos</a>
+              <a href={legalPath('privacidad')} className="footer-link-btn" onClick={openLegal('privacidad')}>{t('Privacidad')}</a>
+              <a href={legalPath('terminos')} className="footer-link-btn" onClick={openLegal('terminos')}>{t('Términos')}</a>
             </div>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>&copy; {year} RandomTrip. Hecho con mucho café.</span>
+          <span>&copy; {year} RandomTrip. {t('Hecho con mucho café.')}</span>
           {/* The interface names no provider or technology (owner's call,
               2026-11-12). The data licences still require credit, so it lives
               in the Terms' attribution section and this is the way to it. The
               map's own corner credit stays: the tile policy puts it there. */}
           <span className="footer-tech">
-            <a href="/terminos" onClick={openLegal('terminos')}>Créditos y licencias</a>
+            <a href={legalPath('terminos')} onClick={openLegal('terminos')}>{t('Créditos y licencias')}</a>
           </span>
         </div>
       </footer>
 
       {modal === 'privacidad' && (
-        <LegalModal title="Política de Privacidad" onClose={() => setModal(null)}>
+        <LegalModal title={t('Política de Privacidad')} onClose={() => setModal(null)}>
           <PrivacyDoc />
         </LegalModal>
       )}
 
       {modal === 'terminos' && (
-        <LegalModal title="Términos de Uso" onClose={() => setModal(null)}>
+        <LegalModal title={t('Términos de Uso')} onClose={() => setModal(null)}>
           <TermsDoc />
         </LegalModal>
       )}

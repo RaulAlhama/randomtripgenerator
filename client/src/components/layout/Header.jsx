@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import ThemeToggle from '../ui/ThemeToggle';
 import Logo from './Logo';
+import { t, isEn, otherLanguageHref } from '../../i18n/index.js';
+
+// The one way across to the other language: a plain link to the same page there.
+const OTHER_LANG = isEn ? 'es' : 'en';
+const OTHER_LANG_LABEL = isEn ? 'Español' : 'English';
 
 export default function Header() {
   const { isDark, toggleTheme } = useTheme();
@@ -30,7 +35,7 @@ export default function Header() {
   const noSignupBadge = (
     <span className="auth-badge">
       <span className="auth-badge-dot" aria-hidden="true" />
-      Sin registro
+      {t('Sin registro')}
     </span>
   );
 
@@ -38,12 +43,15 @@ export default function Header() {
     <header className="header">
       <Logo />
 
-      <nav className="header-nav" aria-label="Secciones">
-        <a href="#inspiracion">Inspiración</a>
+      <nav className="header-nav" aria-label={t('Secciones')}>
+        <a href="#inspiracion">{t('Inspiración')}</a>
       </nav>
 
-      {/* Desktop: inline theme toggle + badge */}
+      {/* Desktop: inline language link + theme toggle + badge */}
       <div className="header-actions">
+        <a className="lang-link" href={otherLanguageHref()} hrefLang={OTHER_LANG} lang={OTHER_LANG}>
+          {OTHER_LANG_LABEL}
+        </a>
         <ThemeToggle />
         {noSignupBadge}
       </div>
@@ -53,7 +61,7 @@ export default function Header() {
         <button
           type="button"
           className="header-menu-btn"
-          aria-label="Abrir menú"
+          aria-label={t('Abrir menú')}
           aria-expanded={menuOpen}
           aria-haspopup="true"
           onClick={() => setMenuOpen((v) => !v)}
@@ -70,7 +78,10 @@ export default function Header() {
         {menuOpen && (
           <div className="header-menu" role="menu">
             <a href="#inspiracion" role="menuitem" onClick={() => setMenuOpen(false)}>
-              Inspiración
+              {t('Inspiración')}
+            </a>
+            <a href={otherLanguageHref()} hrefLang={OTHER_LANG} lang={OTHER_LANG} role="menuitem">
+              {OTHER_LANG_LABEL}
             </a>
             <div className="header-menu-divider" />
             <button type="button" className="header-menu-item" role="menuitem" onClick={toggleTheme}>
@@ -84,7 +95,7 @@ export default function Header() {
                   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                 </svg>
               )}
-              {isDark ? 'Modo claro' : 'Modo oscuro'}
+              {isDark ? t('Modo claro') : t('Modo oscuro')}
             </button>
             <div className="header-menu-auth">{noSignupBadge}</div>
           </div>

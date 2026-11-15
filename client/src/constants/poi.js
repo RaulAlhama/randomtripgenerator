@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.js';
+
 // Icon names from lib/icons.js, not emojis: see the note there.
 export const typeIcons = {
   museum: 'landmark',
@@ -18,19 +20,19 @@ export const typeIcons = {
 };
 
 export const typeLabels = {
-  museum: 'Museo',
-  monument: 'Monumento',
-  park: 'Parque',
-  historic: 'Histórico',
-  viewpoint: 'Mirador',
-  restaurant: 'Restaurante',
-  church: 'Iglesia',
-  castle: 'Castillo',
-  plaza: 'Plaza',
-  palace: 'Palacio',
-  market: 'Mercado',
-  garden: 'Jardín',
-  theater: 'Teatro',
-  townhall: 'Ayuntamiento',
-  default: 'Punto de interés',
+  museum: t('Museo'),
+  monument: t('Monumento'),
+  park: t('Parque'),
+  historic: t('Histórico'),
+  viewpoint: t('Mirador'),
+  restaurant: t('Restaurante'),
+  church: t('Iglesia'),
+  castle: t('Castillo'),
+  plaza: t('Plaza'),
+  palace: t('Palacio'),
+  market: t('Mercado'),
+  garden: t('Jardín'),
+  theater: t('Teatro'),
+  townhall: t('Ayuntamiento'),
+  default: t('Punto de interés'),
 };

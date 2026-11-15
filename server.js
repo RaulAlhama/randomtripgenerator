@@ -99,13 +99,25 @@ app.use(cors({
 app.use(compression());
 app.use(express.json());
 
+// The site has two languages. Pages under /en/ are English and their API calls
+// carry ?lang=en (services/api.js); everything else is Spanish, the default, so
+// a request without the parameter behaves exactly as it did before English
+// existed. Only 'en' is recognised: the value ends up in cache keys.
+function apiLang(req) {
+  return req && req.query && req.query.lang === 'en' ? 'en' : 'es';
+}
+// A user-facing message in the request's language.
+function say(req, es, en) {
+  return apiLang(req) === 'en' ? en : es;
+}
+
 // Rate limiting
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minuto
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Demasiadas peticiones, espera un momento' }
+  message: (req) => ({ error: say(req, 'Demasiadas peticiones, espera un momento', 'Too many requests, give it a moment') })
 });
 
 const generateLimiter = rateLimit({
@@ -113,7 +125,7 @@ const generateLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Has generado muchas rutas, espera un momento' }
+  message: (req) => ({ error: say(req, 'Has generado muchas rutas, espera un momento', 'You have built a lot of routes, give it a moment') })
 });
 
 const restaurantsLimiter = rateLimit({
@@ -121,7 +133,7 @@ const restaurantsLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Has hecho muchas búsquedas seguidas, espera un momento' }
+  message: (req) => ({ error: say(req, 'Has hecho muchas búsquedas seguidas, espera un momento', 'That was a lot of searches in a row, give it a moment') })
 });
 
 // Creating share links writes rows without auth, so keep it tight.
@@ -130,7 +142,7 @@ const shareLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Has compartido muchas rutas, espera un momento' }
+  message: (req) => ({ error: say(req, 'Has compartido muchas rutas, espera un momento', 'You have shared a lot of routes, give it a moment') })
 });
 
 app.use('/api/', apiLimiter);
@@ -261,9 +273,9 @@ function releaseBudget(estimatedUsd) {
   persistBudget(budgetDayKey, -estimatedUsd);
 }
 
-function budgetExceededResponse(res) {
+function budgetExceededResponse(res, req) {
   return res.status(429).json({
-    error: 'Hemos alcanzado el límite diario gratuito. Vuelve a intentarlo mañana.'
+    error: say(req, 'Hemos alcanzado el límite diario gratuito. Vuelve a intentarlo mañana.', 'We have reached today\'s free limit. Try again tomorrow.')
   });
 }
 
@@ -799,11 +811,14 @@ async function fetchAllPOIImages(places, city) {
 // Fetch Google Places data (photo URL + rating + phone + hours + website) for a POI.
 // Uses Text Search to locate the place and Place Details for contact fields.
 // Caches aggressively because place data is stable.
-async function fetchPOIGoogleData(place, city) {
+async function fetchPOIGoogleData(place, city, lang = 'es') {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!apiKey || !place?.name) return null;
 
-  const cacheKey = `gplace:${place.name.toLowerCase()}|${(city || '').toLowerCase()}`;
+  // The text search stays in Spanish whatever the reader's language: its job is
+  // to match Google's name against the POI's, and both are local names. Only
+  // the details call follows `lang`, for the weekday names in the opening hours.
+  const cacheKey = `gplace:${place.name.toLowerCase()}|${(city || '').toLowerCase()}${lang === 'en' ? '|en' : ''}`;
   const cached = cacheGet(cacheKey);
   if (cached !== null) return cached === '__none__' ? null : cached;
 
@@ -868,7 +883,7 @@ async function fetchPOIGoogleData(place, city) {
       : Promise.resolve(null);
 
     const fields = 'formatted_phone_number,international_phone_number,opening_hours,website';
-    const detailsUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${result.placeId}&fields=${fields}&language=es&key=${apiKey}`;
+    const detailsUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${result.placeId}&fields=${fields}&language=${lang === 'en' ? 'en' : 'es'}&key=${apiKey}`;
     const detailsPromise = fetchExternal(detailsUrl).catch(() => null);
 
     const [photoUrl, det] = await Promise.all([photoPromise, detailsPromise]);
@@ -893,7 +908,7 @@ async function fetchPOIGoogleData(place, city) {
 }
 
 // Fetch Google Places data for all POIs in parallel with per-call timeout
-async function fetchAllPOIGoogleData(places, city) {
+async function fetchAllPOIGoogleData(places, city, lang = 'es') {
   if (!process.env.GOOGLE_PLACES_API_KEY || !places?.length) {
     return places.map(() => null);
   }
@@ -902,7 +917,7 @@ async function fetchAllPOIGoogleData(places, city) {
     p,
     new Promise(resolve => setTimeout(() => resolve(null), TIMEOUT_MS))
   ]);
-  return Promise.all(places.map(p => withTimeout(fetchPOIGoogleData(p, city))));
+  return Promise.all(places.map(p => withTimeout(fetchPOIGoogleData(p, city, lang))));
 }
 
 // Follow a redirect and return the final URL
@@ -922,16 +937,19 @@ function followRedirect(url) {
 }
 
 // Get city name from coordinates using Nominatim
-async function getCityFromCoords(lat, lng) {
+const NO_CITY = { es: 'la zona', en: 'the area' };
+
+async function getCityFromCoords(lat, lng, lang = 'es') {
+  const noCity = NO_CITY[lang] || NO_CITY.es;
   // Redondear a 3 decimales (~111m) para agrupar peticiones cercanas
-  const cacheKey = `geo:${lat.toFixed(3)},${lng.toFixed(3)}`;
+  const cacheKey = `geo:${lat.toFixed(3)},${lng.toFixed(3)}${lang === 'en' ? ':en' : ''}`;
   const cached = cacheGet(cacheKey);
   if (cached) {
     console.log('[Cache] Hit for geocoding:', cacheKey);
     return cached;
   }
 
-  const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10&accept-language=es`;
+  const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10&accept-language=${lang === 'en' ? 'en' : 'es'}`;
   try {
     const data = await fetchExternal(url);
     // Nominatim throttles shared/server IPs and may return a non-JSON body
@@ -943,15 +961,15 @@ async function getCityFromCoords(lat, lng) {
       addr.city || addr.town || addr.village || addr.municipality ||
       addr.city_district || addr.county || addr.suburb || addr.hamlet ||
       (displayName ? displayName.split(',')[0].trim() : '') ||
-      'la zona';
+      noCity;
     const country = addr.country || '';
     const result = { city, country, displayName: displayName || city };
     // Don't cache the generic fallback — a later attempt may resolve properly.
-    if (city !== 'la zona') cacheSet(cacheKey, result);
+    if (city !== noCity) cacheSet(cacheKey, result);
     return result;
   } catch (error) {
     console.error('[Nominatim] Error:', error.message);
-    return { city: 'la zona', country: '', displayName: 'ubicación desconocida' };
+    return { city: noCity, country: '', displayName: lang === 'en' ? 'unknown location' : 'ubicación desconocida' };
   }
 }
 
@@ -1699,12 +1717,12 @@ async function callLLMOnce(body, apiBaseUrl, apiKey, timeoutMs = 45000) {
 const DESCRIPTION_CACHE = new Map();
 const DESCRIPTION_CACHE_MAX = 5000;
 
-function descCacheKey(name, city, theme) {
-  return `${String(name).trim().toLowerCase()}|${String(city).trim().toLowerCase()}|${theme}`;
+function descCacheKey(name, city, theme, lang = 'es') {
+  return `${String(name).trim().toLowerCase()}|${String(city).trim().toLowerCase()}|${theme}${lang === 'en' ? '|en' : ''}`;
 }
 
-function getCachedDescription(name, city, theme) {
-  const key = descCacheKey(name, city, theme);
+function getCachedDescription(name, city, theme, lang = 'es') {
+  const key = descCacheKey(name, city, theme, lang);
   if (!DESCRIPTION_CACHE.has(key)) return undefined;
   // Touch recency: re-insert moves the entry to the newest position.
   const val = DESCRIPTION_CACHE.get(key);
@@ -1713,9 +1731,9 @@ function getCachedDescription(name, city, theme) {
   return val;
 }
 
-function setCachedDescription(name, city, theme, description) {
+function setCachedDescription(name, city, theme, description, lang = 'es') {
   if (!description) return;
-  const key = descCacheKey(name, city, theme);
+  const key = descCacheKey(name, city, theme, lang);
   if (DESCRIPTION_CACHE.has(key)) DESCRIPTION_CACHE.delete(key);
   DESCRIPTION_CACHE.set(key, description);
   while (DESCRIPTION_CACHE.size > DESCRIPTION_CACHE_MAX) {
@@ -1755,18 +1773,28 @@ async function describeWith({ apiKey, apiBaseUrl, model }, places, city, country
 
     const placeList = places.map((p, i) => `${i + 1}. ${p.name} (tipo: ${p.type})`).join('\n');
 
+    // The instructions stay in Spanish for both languages (they are the ones
+    // tuned against real failures); only the language asked for, and the
+    // example that shows it, change.
+    const en = options.lang === 'en';
+    const IDIOMA = en ? 'INGLÉS' : 'ESPAÑOL';
+    const idioma = en ? 'inglés' : 'español';
+    const ejemplo = en
+      ? '{"descriptions": ["Covered market for fresh produce, with stalls and counters where you can eat standing up.", "Large city park, a good place to rest halfway through the walk.", ...]}'
+      : '{"descriptions": ["Mercado cubierto de producto fresco, con puestos y barras donde comer de pie.", "Parque urbano amplio, buen sitio para descansar a mitad del recorrido.", ...]}';
+
     const prompt = `Eres un experto en turismo. El usuario visita ${city}${country ? ', ' + country : ''}.
 La tematica de la ruta es: ${themeDesc}.
 
 ${varietySeed}
 
-Genera una descripcion breve y atractiva EN ESPAÑOL (1-2 frases) para cada uno de estos lugares reales.
+Genera una descripcion breve y atractiva EN ${IDIOMA} (1-2 frases) para cada uno de estos lugares reales.
 La descripcion debe explicar QUE es el lugar y POR QUE merece la pena visitarlo.
 
 ${placeList}
 
 Devuelve un JSON con una clave "descriptions" que sea un array de strings, una descripcion por lugar, en el MISMO ORDEN que la lista anterior.
-Ejemplo: {"descriptions": ["Mercado cubierto de producto fresco, con puestos y barras donde comer de pie.", "Parque urbano amplio, buen sitio para descansar a mitad del recorrido.", ...]}
+Ejemplo: ${ejemplo}
 
 IMPORTANTE: Cada descripcion debe ser informativa y especifica sobre ese lugar concreto. NO uses descripciones genericas. No empieces la descripcion repitiendo el nombre del lugar. NO menciones barrios, distritos ni calles concretas: solo tienes el nombre y la ciudad, no puedes saber la zona con certeza y el mapa ya muestra donde esta. NO indiques el SIGLO, el año de construccion ni el ESTILO arquitectonico (barroco, neoclasico, art deco, modernista, gotico, renacentista...): son los datos que mas se inventan y quedan publicados como si fueran ciertos. NO nombres ninguna otra ciudad, pueblo, provincia ni monumento que no sea el lugar descrito. Centrate en QUE es el lugar y POR QUE merece la pena.${options.cautious ? '\nPRUDENCIA: si no conoces datos concretos y verificables de un lugar, describe su tipo y por que puede interesar, SIN inventar detalles especificos (fechas, siglos, estilos arquitectonicos, premios, platos estrella, barrios, hitos del recorrido o lugares por los que pasa).' : ''}`;
 
@@ -1783,8 +1811,8 @@ IMPORTANTE: Cada descripcion debe ser informativa y especifica sobre ese lugar c
         {
           role: 'system',
           content: attempt === 0
-            ? 'Eres un experto en turismo. Responde con JSON valido. Todas las descripciones en español. Cada descripcion debe ser especifica e informativa sobre el lugar.'
-            : 'Eres un experto en turismo. Devuelve EXCLUSIVAMENTE un objeto JSON valido y completo con la clave "descriptions". Sin markdown ni prosa. Descripciones en español, UNA sola frase corta por lugar (maximo 20 palabras).',
+            ? `Eres un experto en turismo. Responde con JSON valido. Todas las descripciones en ${idioma}. Cada descripcion debe ser especifica e informativa sobre el lugar.`
+            : `Eres un experto en turismo. Devuelve EXCLUSIVAMENTE un objeto JSON valido y completo con la clave "descriptions". Sin markdown ni prosa. Descripciones en ${idioma}, UNA sola frase corta por lugar (maximo 20 palabras).`,
         },
         { role: 'user', content: prompt },
       ],
@@ -1840,8 +1868,10 @@ IMPORTANTE: Cada descripcion debe ser informativa y especifica sobre ese lugar c
 }
 
 // Fallback: Call Nebius API to get full tourist route (when Overpass has no data)
-async function getTouristRouteFromLLM(city, lat, lng, country, theme, transport, maxRouteDistance) {
+async function getTouristRouteFromLLM(city, lat, lng, country, theme, transport, maxRouteDistance, lang = 'es') {
   const { apiKey, apiBaseUrl, model } = llmConfig();
+  const IDIOMA = lang === 'en' ? 'INGLÉS' : 'ESPAÑOL';
+  const idioma = lang === 'en' ? 'inglés' : 'español';
 
   if (!apiKey) throw new Error('LLM API key not configured');
 
@@ -1865,10 +1895,10 @@ Para cada lugar incluye:
 - type: Categoria (monument, museum, park, plaza, church, palace, viewpoint, historic, market, garden)
 - lat: Latitud GPS real
 - lng: Longitud GPS real
-- description: Una frase atractiva en ESPAÑOL explicando por que merece la pena visitarlo (sin nombrar barrios, distritos ni calles)
+- description: Una frase atractiva en ${IDIOMA} explicando por que merece la pena visitarlo (sin nombrar barrios, distritos ni calles)
 
 Devuelve un objeto JSON con una clave "places" que contenga un array:
-{"places": [{"name": "Nombre del Lugar", "type": "monument", "lat": ${lat.toFixed(2)}, "lng": ${lng.toFixed(2)}, "description": "Descripcion en español"}, ...]}
+{"places": [{"name": "Nombre del Lugar", "type": "monument", "lat": ${lat.toFixed(2)}, "lng": ${lng.toFixed(2)}, "description": "Descripcion en ${idioma}"}, ...]}
 
 IMPORTANTE: Usa coordenadas REALES de lugares verificados que existan en ${city}. Si no estas seguro de que un lugar existe, NO lo incluyas. NO incluyas restaurantes, cafes, bares, locales gastronomicos, teatros ni cines: esta ruta es para VER lugares de interes (cosas que enseñaria una oficina de turismo a alguien que tiene un dia para visitar la ciudad). La app tiene una pestaña aparte para restaurantes y los teatros solo merecen la pena si hay un espectaculo ese dia. En las descripciones NO menciones barrios, distritos ni calles concretas: centrate en QUE es el lugar y POR QUE merece la pena. Devuelve exactamente ${placeCount} lugares. Ordenalos para una ruta ${modeLabel}.`;
 
@@ -1883,8 +1913,8 @@ IMPORTANTE: Usa coordenadas REALES de lugares verificados que existan en ${city}
       {
         role: 'system',
         content: attempt === 0
-          ? 'Eres un experto en viajes y turismo. Responde siempre con JSON valido, sin markdown. Todas las descripciones en español.'
-          : 'Eres un experto en turismo. Devuelve EXCLUSIVAMENTE un objeto JSON valido y completo. Sin markdown, sin prosa antes ni despues. Descripciones en español.',
+          ? `Eres un experto en viajes y turismo. Responde siempre con JSON valido, sin markdown. Todas las descripciones en ${idioma}.`
+          : `Eres un experto en turismo. Devuelve EXCLUSIVAMENTE un objeto JSON valido y completo. Sin markdown, sin prosa antes ni despues. Descripciones en ${idioma}.`,
       },
       { role: 'user', content: prompt },
     ],
@@ -2036,6 +2066,84 @@ const FALLBACK_DESC_GENERIC = [
   (c) => `Un sitio de ${c} que vale un alto en el camino.`,
 ];
 
+// The same floor in English, for /en/. Written to the same rule as the Spanish
+// set: the place's type and the city, and nothing a template cannot know (no
+// century, no style, no claim about what surrounds it). "in ${c}" reads right
+// with a city name and with the no-city fallback "the area".
+const FALLBACK_DESC_BY_TYPE_EN = {
+  monument: [
+    (c) => `A well-known monument in ${c}; worth a stop along the route.`,
+    (c) => `One of the landmarks in ${c}, a place with character and a long past.`,
+    (c) => `A long-standing sight in ${c}, good for a short stop and a photo.`,
+  ],
+  museum: [
+    (c) => `A museum in ${c}, a good way into its history and culture.`,
+    (c) => `A place in ${c} to take in its art and its past at your own pace.`,
+    (c) => `A cultural stop in ${c} that helps you understand the city better.`,
+  ],
+  viewpoint: [
+    (c) => `A viewpoint in ${c} with a view worth stopping for.`,
+    (c) => `A balcony over ${c}: a good spot to catch your breath and look around.`,
+    (c) => `A high point in ${c} that shows the city from another angle.`,
+  ],
+  palace: [
+    (c) => `A historic palace in ${c} and part of its architectural heritage.`,
+    (c) => `A former grand residence in ${c}, with a facade that makes you look up.`,
+    (c) => `A stately building in ${c} that still has the feel of another time.`,
+  ],
+  historic: [
+    (c) => `A historic corner of ${c} with plenty of past behind it.`,
+    (c) => `A place in ${c} that tells you what the city used to be like.`,
+    (c) => `A historic spot in ${c}, pleasant to walk through without hurrying.`,
+  ],
+  church: [
+    (c) => `A church in ${c} known for its architecture and its history.`,
+    (c) => `A church in ${c} worth a look both inside and out.`,
+    (c) => `A religious building in ${c}, quiet and well built.`,
+  ],
+  market: [
+    (c) => `A market in ${c}, a good place to see local produce and daily life.`,
+    (c) => `A market in ${c} where the city goes about its day and you can eat well.`,
+    (c) => `A lively spot in ${c}, good for a snack and a look at local produce.`,
+  ],
+  park: [
+    (c) => `A park in ${c} for a quiet walk in the open air.`,
+    (c) => `A green space in ${c} to rest your legs and get some air.`,
+    (c) => `An open-air space in ${c}, a good place for an easy break.`,
+  ],
+  garden: [
+    (c) => `A garden in ${c} where you can slow down among the plants.`,
+    (c) => `A garden in ${c}, a green pause in the middle of the walk.`,
+    (c) => `A planted corner of ${c}, pleasant for a slow stroll.`,
+  ],
+  plaza: [
+    (c) => `A square in ${c}, a good place to take a break.`,
+    (c) => `A square in ${c} where you can sit for a while and watch the city go by.`,
+    (c) => `An open space in ${c}, a meeting point and a handy stop.`,
+  ],
+  townhall: [
+    (c) => `The town hall in ${c}, a useful landmark in the center.`,
+    (c) => `The city hall in ${c}, easy to recognize and handy for getting your bearings.`,
+    (c) => `The seat of local government in ${c}; a short stop on the way to the next one.`,
+  ],
+  theater: [
+    (c) => `A theater in ${c} and part of its cultural life.`,
+    (c) => `A theater in ${c} with history on and off the stage.`,
+    (c) => `A performance venue in ${c} with a place in its cultural calendar.`,
+  ],
+  restaurant: [
+    (c) => `A place to eat in ${c} that visitors rate well.`,
+    (c) => `A spot in ${c} to try the local cooking.`,
+    (c) => `A place in ${c} to stop and have something good to eat.`,
+  ],
+};
+
+const FALLBACK_DESC_GENERIC_EN = [
+  (c) => `A place of interest in ${c} that is worth a stop on the route.`,
+  (c) => `A corner of ${c} that adds something to the walk.`,
+  (c) => `A spot in ${c} that is worth a pause along the way.`,
+];
+
 // Stable index from a string: the same name always maps to the same variant, so a
 // place's description doesn't flicker between requests, while different places
 // spread across the pool.
@@ -2046,9 +2154,15 @@ function stableIndex(str, mod) {
   return Math.abs(h) % mod;
 }
 
-function fallbackDescription(place, city) {
-  const c = city && city !== 'la zona' ? city : 'la zona';
-  const pool = FALLBACK_DESC_BY_TYPE[place.type] || FALLBACK_DESC_GENERIC;
+function fallbackDescription(place, city, lang = 'es') {
+  const en = lang === 'en';
+  const noCity = en ? NO_CITY.en : NO_CITY.es;
+  // Either language's placeholder counts as "no city": a route built in one
+  // language can be asked for descriptions in the other.
+  const c = city && city !== NO_CITY.es && city !== NO_CITY.en ? city : noCity;
+  const pool = en
+    ? (FALLBACK_DESC_BY_TYPE_EN[place.type] || FALLBACK_DESC_GENERIC_EN)
+    : (FALLBACK_DESC_BY_TYPE[place.type] || FALLBACK_DESC_GENERIC);
   const key = String(place.name || place.type || 'x');
   return pool[stableIndex(key, pool.length)](c);
 }
@@ -2084,18 +2198,25 @@ function trimExtract(extract) {
 // through to a Spanish source (LLM or template) rather than show another
 // language.
 async function spanishWikipediaTitle(lang, title) {
-  if (String(lang).toLowerCase() === 'es') return title;
+  return wikipediaTitleIn('es', lang, title);
+}
+
+// The same lookup for any target language: the English site wants the English
+// article, by the same rule (its own article or nothing).
+async function wikipediaTitleIn(target, lang, title) {
+  const to = target === 'en' ? 'en' : 'es';
+  if (String(lang).toLowerCase() === to) return title;
   if (!WIKI_LANG_RE.test(String(lang || ''))) return null;
-  const url = `https://${String(lang).toLowerCase()}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=es&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(title)}`;
+  const url = `https://${String(lang).toLowerCase()}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=${to}&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(title)}`;
   try {
     if (!new URL(url).hostname.endsWith('.wikipedia.org')) return null;
     const data = await fetchExternal(url);
     const pages = data?.query?.pages || [];
     for (const page of pages) {
-      const es = page?.langlinks?.find((l) => l.lang === 'es');
-      if (es?.title) return es.title;
+      const hit = page?.langlinks?.find((l) => l.lang === to);
+      if (hit?.title) return hit.title;
     }
-  } catch (_) { /* no Spanish article we can reach: same as none */ }
+  } catch (_) { /* no article in that language we can reach: same as none */ }
   return null;
 }
 
@@ -2104,17 +2225,18 @@ async function spanishWikipediaTitle(lang, title) {
 // images (the extract ships in the same response), so it costs no API budget and
 // no LLM. Returns null when there's no wiki tag, no Spanish article, or the
 // fetch fails.
-async function descriptionFromWikipedia(place) {
+async function descriptionFromWikipedia(place, target = 'es') {
   if (!place || !place.wikipedia) return null;
+  const to = target === 'en' ? 'en' : 'es';
   const parts = String(place.wikipedia).split(':');
   const lang = parts.length > 1 ? parts[0] : 'es';
   const tagged = parts.length > 1 ? parts.slice(1).join(':') : parts[0];
   if (!tagged) return null;
-  const title = await spanishWikipediaTitle(lang, tagged);
+  const title = await wikipediaTitleIn(to, lang, tagged);
   if (!title) return null;
   // Validated builder: the tag is client-supplied via POST /api/descriptions, and
   // the language segment used to land in the URL's host position (SSRF).
-  const url = wikipediaSummaryUrl('es', title);
+  const url = wikipediaSummaryUrl(to, title);
   if (!url) return null;
   try {
     const data = await fetchExternal(url);
@@ -2127,22 +2249,22 @@ async function descriptionFromWikipedia(place) {
 // A place's description without any LLM: verified Wikipedia extract when the POI
 // carries a wikipedia tag, per-type template otherwise. `fromWiki` lets callers
 // cache only genuine extracts (never the generic template).
-async function resolveDescription(place, city) {
-  const wiki = await raceTimeout(descriptionFromWikipedia(place), 4000);
+async function resolveDescription(place, city, lang = 'es') {
+  const wiki = await raceTimeout(descriptionFromWikipedia(place, lang), 4000);
   if (wiki) return { text: wiki, fromWiki: true };
-  return { text: fallbackDescription(place, city), fromWiki: false };
+  return { text: fallbackDescription(place, city, lang), fromWiki: false };
 }
 
 // Descriptions for a batch of POIs, resolved in parallel. No LLM, no API cost.
-async function buildDescriptions(places, city) {
-  const resolved = await Promise.all(places.map((p) => resolveDescription(p, city)));
+async function buildDescriptions(places, city, lang = 'es') {
+  const resolved = await Promise.all(places.map((p) => resolveDescription(p, city, lang)));
   return resolved.map((r) => r.text);
 }
 
 // Main function: build route from real POIs + Wikipedia/template descriptions
 // useGoogle=false: the daily Google budget is spent, so skip its (paid) photos,
 // ratings and hours and serve the trip from OSM + Wikipedia only.
-async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, maxRouteDistance, candidateCount, fast = false, useGoogle = true) {
+async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, maxRouteDistance, candidateCount, fast = false, useGoogle = true, lang = 'es') {
   // In candidate mode the user curates the final list, so return more POIs and
   // skip the distance-trim loop below. In legacy mode (no candidateCount),
   // pick a tight set sized to the radius.
@@ -2217,9 +2339,9 @@ async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, m
     // so the deck appears instantly; the client backfills via /api/descriptions.
     const wantDescriptions = !(fast && isCandidateMode);
     const [descriptions, placesWithImages, googleData] = await Promise.all([
-      wantDescriptions ? buildDescriptions(sorted, city) : Promise.resolve(null),
+      wantDescriptions ? buildDescriptions(sorted, city, lang) : Promise.resolve(null),
       fetchAllPOIImages(sorted, city),
-      useGoogle ? fetchAllPOIGoogleData(sorted, city) : Promise.resolve([])
+      useGoogle ? fetchAllPOIGoogleData(sorted, city, lang) : Promise.resolve([])
     ]);
 
     const withImagesCount = placesWithImages.filter(p => p.imageUrl).length;
@@ -2240,8 +2362,8 @@ async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, m
         // blank: ship the instant local fallback now and let the client upgrade
         // it via the background /api/descriptions call.
         description: wantDescriptions
-          ? ((descriptions && descriptions[i]) || fallbackDescription(p, city))
-          : fallbackDescription(p, city),
+          ? ((descriptions && descriptions[i]) || fallbackDescription(p, city, lang))
+          : fallbackDescription(p, city, lang),
         wikipedia: p.wikipedia || null,
         wikidata: p.wikidata || null,
         // Prefer Google Places photo (most precise match for the actual place),
@@ -2277,7 +2399,7 @@ async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, m
   console.log('[Route] No Overpass POIs found at any radius, trying optional LLM fallback');
   let llmPlaces = [];
   try {
-    llmPlaces = await getTouristRouteFromLLM(city, lat, lng, country, theme, transport, maxRouteDistance);
+    llmPlaces = await getTouristRouteFromLLM(city, lat, lng, country, theme, transport, maxRouteDistance, lang);
   } catch (e) {
     console.warn('[Route] LLM fallback unavailable:', e.message);
     return { places: [], poiSource: 'none' };
@@ -2288,7 +2410,7 @@ async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, m
   // LLM places have no wikipedia/wikidata tags — attempt Wikipedia + Google in parallel
   const [withImages, googleData] = await Promise.all([
     fetchAllPOIImages(llmPlaces, city),
-    useGoogle ? fetchAllPOIGoogleData(llmPlaces, city) : Promise.resolve([])
+    useGoogle ? fetchAllPOIGoogleData(llmPlaces, city, lang) : Promise.resolve([])
   ]);
   const places = withImages.map((p, i) => {
     const g = googleData[i] || {};
@@ -2396,11 +2518,11 @@ const NON_AREA_GEOCODE_TYPES = new Set([
 // /api/resolve-city. `session` groups the keystrokes and the resolve into one
 // Google billing session. Returns null (→ Photon fallback) when the key is
 // missing, the daily budget is spent, or Google errors out.
-async function searchCityGoogle(q, session) {
+async function searchCityGoogle(q, session, lang = 'es') {
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!apiKey) return null;
 
-  const cacheKey = `citysearch:${q.toLowerCase()}`;
+  const cacheKey = `citysearch:${q.toLowerCase()}${lang === 'en' ? ':en' : ''}`;
   const cached = cacheGet(cacheKey);
   if (cached !== null) return cached;
 
@@ -2413,7 +2535,7 @@ async function searchCityGoogle(q, session) {
   // in Google's data (the `(regions)` collection misses it; only geocode's
   // `neighborhood` type has it). Streets/addresses are filtered out below.
   const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json` +
-              `?input=${encodeURIComponent(q)}&types=geocode&language=es${sessionParam}&key=${apiKey}`;
+              `?input=${encodeURIComponent(q)}&types=geocode&language=${lang === 'en' ? 'en' : 'es'}${sessionParam}&key=${apiKey}`;
   const data = await fetchExternal(url).catch(() => null);
   if (!data || (data.status !== 'OK' && data.status !== 'ZERO_RESULTS')) {
     console.warn(`[Search] Google autocomplete failed (${data?.status || 'no response'}), falling back to Photon`);
@@ -2442,7 +2564,7 @@ async function searchCityGoogle(q, session) {
 
 // Fallback: search cities via Photon (Komoot's OSM-based autocomplete). Unlike
 // Nominatim, Photon does real prefix matching so "Alham" matches "Alhama de Aragón".
-async function searchCityPhoton(q) {
+async function searchCityPhoton(q, lang = 'es') {
   // Ask Photon only for settlement-type places (repeated osm_tag params are
   // OR'ed). Without this, popular names can fill every slot with streets,
   // quarters and railway stops before any city appears — e.g. "Ibiza"
@@ -2452,7 +2574,7 @@ async function searchCityPhoton(q) {
   // each place's local name (Spanish cities come back in Spanish, etc).
   const placeTags = [...CITYLIKE_PLACE_TYPES].map(t => `&osm_tag=place:${t}`).join('');
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}` +
-              `&limit=20${placeTags}`;
+              `&limit=20${placeTags}${lang === 'en' ? '&lang=en' : ''}`;
   const data = await fetchExternal(url);
   const features = Array.isArray(data?.features) ? data.features : [];
 
@@ -2503,8 +2625,9 @@ app.get('/api/search-city', async (req, res) => {
     if (!q || q.length < 2) {
       return res.json([]);
     }
-    const google = await searchCityGoogle(q, session);
-    res.json(google !== null ? google : await searchCityPhoton(q));
+    const lang = apiLang(req);
+    const google = await searchCityGoogle(q, session, lang);
+    res.json(google !== null ? google : await searchCityPhoton(q, lang));
   } catch (error) {
     console.error('[Search] Error:', error.message);
     res.status(500).json({ error: 'Search failed' });
@@ -2519,16 +2642,16 @@ app.get('/api/resolve-city', async (req, res) => {
     const { placeId, session } = req.query;
     const apiKey = process.env.GOOGLE_PLACES_API_KEY;
     if (!placeId || !/^[\w-]+$/.test(placeId)) {
-      return res.status(400).json({ error: 'placeId requerido' });
+      return res.status(400).json({ error: say(req, 'placeId requerido', 'placeId required') });
     }
-    if (!apiKey) return res.status(503).json({ error: 'No disponible' });
+    if (!apiKey) return res.status(503).json({ error: say(req, 'No disponible', 'Not available') });
 
     const cacheKey = `cityresolve:${placeId}`;
     const cached = cacheGet(cacheKey);
     if (cached !== null) return res.json(cached);
 
     if (!await tryReserveBudgetChecked(COST_PER_CITY_RESOLVE_USD)) {
-      return budgetExceededResponse(res);
+      return budgetExceededResponse(res, req);
     }
 
     const sessionParam = session && /^[\w-]{8,64}$/.test(session)
@@ -2538,7 +2661,7 @@ app.get('/api/resolve-city', async (req, res) => {
     const data = await fetchExternal(url);
     const loc = data?.result?.geometry?.location;
     if (!Number.isFinite(loc?.lat) || !Number.isFinite(loc?.lng)) {
-      return res.status(404).json({ error: 'Ciudad no encontrada' });
+      return res.status(404).json({ error: say(req, 'Ciudad no encontrada', 'City not found') });
     }
 
     const out = { lat: loc.lat, lng: loc.lng };
@@ -2655,6 +2778,7 @@ app.get('/api/generate-trip', async (req, res) => {
     const VALID_THEMES = ['mixed', 'monuments', 'nature', 'food', 'historical', 'cultural', 'classic', 'surprise'];
     const VALID_TRANSPORTS = ['driving', 'walking', 'cycling'];
     const safeTheme = VALID_THEMES.includes(theme) ? theme : 'mixed';
+    const lang = apiLang(req);
 
     // Reserve daily Google Places budget. Running out must DEGRADE, not break:
     // the places themselves come from Overpass and images from Wikipedia, both
@@ -2688,7 +2812,7 @@ app.get('/api/generate-trip', async (req, res) => {
     const trimmedCity = (cityParam || '').trim();
     const locationPromise = trimmedCity
       ? Promise.resolve({ city: trimmedCity, country: (countryParam || '').trim(), displayName: trimmedCity })
-      : getCityFromCoords(latNum, lngNum);
+      : getCityFromCoords(latNum, lngNum, lang);
     let locationInfo;
     let realPOIs;
     try {
@@ -2704,7 +2828,7 @@ app.get('/api/generate-trip', async (req, res) => {
         if (useGoogle) releaseBudget(COST_PER_TRIP_USD);
         console.error('[API]', error.message);
         return res.status(503).json({
-          error: 'No hemos podido consultar el mapa de lugares. Suele ser cosa de un momento: vuelve a intentarlo.',
+          error: say(req, 'No hemos podido consultar el mapa de lugares. Suele ser cosa de un momento: vuelve a intentarlo.', 'We could not reach the map of places. It usually only takes a moment: try again.'),
           retryable: true
         });
       }
@@ -2716,7 +2840,7 @@ app.get('/api/generate-trip', async (req, res) => {
     // seconds; the client backfills them via POST /api/descriptions.
     const fast = req.query.fast === '1';
     const { places, poiSource } = await buildRoute(
-      locationInfo.city, latNum, lngNum, locationInfo.country, safeTheme, safeTransport, realPOIs, maxRouteDistance, candidateCount, fast, useGoogle
+      locationInfo.city, latNum, lngNum, locationInfo.country, safeTheme, safeTransport, realPOIs, maxRouteDistance, candidateCount, fast, useGoogle, lang
     );
 
     if (!places || places.length === 0) {
@@ -2724,7 +2848,7 @@ app.get('/api/generate-trip', async (req, res) => {
       // instead of charging the daily cap for an empty answer.
       if (useGoogle) releaseBudget(COST_PER_TRIP_USD);
       return res.status(404).json({
-        error: 'No hemos encontrado sitios que merezcan la pena por aquí. Prueba a ampliar la distancia o a buscar otro punto de partida.'
+        error: say(req, 'No hemos encontrado sitios que merezcan la pena por aquí. Prueba a ampliar la distancia o a buscar otro punto de partida.', 'We did not find places worth a stop around here. Try a longer distance or a different starting point.')
       });
     }
 
@@ -2741,7 +2865,7 @@ app.get('/api/generate-trip', async (req, res) => {
     // Keep the detail in the logs. The client used to receive raw upstream URLs
     // and timeout numbers, and show them in a toast.
     console.error('[API] Error generating trip:', error);
-    res.status(500).json({ error: 'No hemos podido generar la ruta. Vuelve a intentarlo en un momento.' });
+    res.status(500).json({ error: say(req, 'No hemos podido generar la ruta. Vuelve a intentarlo en un momento.', 'We could not build the route. Try again in a moment.') });
   }
 });
 
@@ -2757,6 +2881,7 @@ app.post('/api/descriptions', async (req, res) => {
     const VALID_THEMES = ['mixed', 'monuments', 'nature', 'food', 'historical', 'cultural', 'classic', 'surprise'];
     const safeTheme = VALID_THEMES.includes(theme) ? theme : 'mixed';
     const safeCity = String(city).slice(0, 80);
+    const lang = apiLang(req);
     const safe = places.slice(0, 12).map((p) => ({
       name: String(p?.name || '').slice(0, 120),
       type: String(p?.type || 'place').slice(0, 40),
@@ -2773,7 +2898,7 @@ app.post('/api/descriptions', async (req, res) => {
 
     const afterCache = [];
     safe.forEach((p, i) => {
-      const cached = getCachedDescription(p.name, safeCity, safeTheme);
+      const cached = getCachedDescription(p.name, safeCity, safeTheme, lang);
       if (cached !== undefined) descriptions[i] = cached;
       else afterCache.push({ p, i });
     });
@@ -2781,10 +2906,10 @@ app.post('/api/descriptions', async (req, res) => {
     // Tier 2: Wikipedia extract (parallel). Misses fall through to the LLM.
     const needLLM = [];
     await Promise.all(afterCache.map(async (m) => {
-      const wiki = await raceTimeout(descriptionFromWikipedia(m.p), 4000);
+      const wiki = await raceTimeout(descriptionFromWikipedia(m.p, lang), 4000);
       if (wiki) {
         descriptions[m.i] = wiki;
-        setCachedDescription(m.p.name, safeCity, safeTheme, wiki);
+        setCachedDescription(m.p.name, safeCity, safeTheme, wiki, lang);
       } else {
         needLLM.push(m);
       }
@@ -2798,14 +2923,14 @@ app.post('/api/descriptions', async (req, res) => {
         safeCity,
         String(country).slice(0, 80),
         safeTheme,
-        { cautious: true }
+        { cautious: true, lang }
       );
       needLLM.forEach((m, j) => {
         const real = llm && llm[j];
-        descriptions[m.i] = real || fallbackDescription(m.p, safeCity);
+        descriptions[m.i] = real || fallbackDescription(m.p, safeCity, lang);
         // Only cache genuine LLM output — never the generic template, so a
         // temporary outage doesn't poison the cache.
-        if (real) setCachedDescription(m.p.name, safeCity, safeTheme, real);
+        if (real) setCachedDescription(m.p.name, safeCity, safeTheme, real, lang);
       });
     }
 
@@ -2907,12 +3032,12 @@ app.get('/api/route', async (req, res) => {
     const MAX_WAYPOINTS = 25; // the deck is capped at 12; this is generous
     const rawWaypoints = String(waypoints).split(';').filter(Boolean);
     if (rawWaypoints.length > MAX_WAYPOINTS) {
-      return res.status(400).json({ error: `Demasiadas paradas (máximo ${MAX_WAYPOINTS})` });
+      return res.status(400).json({ error: say(req, `Demasiadas paradas (máximo ${MAX_WAYPOINTS})`, `Too many stops (maximum ${MAX_WAYPOINTS})`) });
     }
 
     const points = [start, ...rawWaypoints].map(parsePoint);
     if (points.some((p) => p === null)) {
-      return res.status(400).json({ error: 'Coordenadas no válidas' });
+      return res.status(400).json({ error: say(req, 'Coordenadas no válidas', 'Invalid coordinates') });
     }
     const coordsLngLat = points;
 
@@ -2984,7 +3109,7 @@ app.get('/api/restaurants', async (req, res) => {
     const apiKey = process.env.GOOGLE_PLACES_API_KEY;
 
     if (!apiKey) {
-      return res.status(503).json({ error: 'La búsqueda de restaurantes no está disponible ahora mismo' });
+      return res.status(503).json({ error: say(req, 'La búsqueda de restaurantes no está disponible ahora mismo', 'Restaurant search is not available right now') });
     }
     if (!lat || !lng) {
       return res.status(400).json({ error: 'Coordinates required' });
@@ -2999,16 +3124,20 @@ app.get('/api/restaurants', async (req, res) => {
     const radiusMeters = Math.min(Math.max(parseInt(radius) || 1500, 200), 5000);
 
     const cacheKey = `restaurants:${latNum.toFixed(3)},${lngNum.toFixed(3)}:${radiusMeters}`;
+    const lang = apiLang(req);
     const cached = cacheGet(cacheKey);
     if (cached) {
-      return res.json(cached);
+      // The list is the same in both languages; the place name is not.
+      if (lang === 'es') return res.json(cached);
+      const loc = await getCityFromCoords(latNum, lngNum, lang);
+      return res.json({ ...cached, city: loc.city, country: loc.country });
     }
 
     // Restaurants genuinely need Google (there's no free substitute for ratings
     // and photos here), so this one still refuses — but only after reconciling,
     // so a dropped write can't lock the feature out for the rest of the day.
     if (!await tryReserveBudgetChecked(COST_PER_RESTAURANTS_USD)) {
-      return budgetExceededResponse(res);
+      return budgetExceededResponse(res, req);
     }
 
     const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${latNum},${lngNum}&radius=${radiusMeters}&type=restaurant&language=es&key=${apiKey}`;
@@ -3016,7 +3145,7 @@ app.get('/api/restaurants', async (req, res) => {
 
     if (data.status && data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
       console.error('[Places] Nearby status:', data.status, data.error_message);
-      return res.status(502).json({ error: 'Google Places error: ' + data.status });
+      return res.status(502).json({ error: say(req, 'No hemos podido cargar los restaurantes. Vuelve a intentarlo en un momento.', 'We could not load the restaurants. Try again in a moment.') });
     }
 
     const results = Array.isArray(data.results) ? data.results : [];
@@ -3066,6 +3195,8 @@ app.get('/api/restaurants', async (req, res) => {
       };
     }));
 
+    // Cached with the Spanish place name (the key carries no language); an
+    // English request relabels it, here and on a cache hit above.
     const locationInfo = await getCityFromCoords(latNum, lngNum);
 
     const payload = {
@@ -3077,10 +3208,12 @@ app.get('/api/restaurants', async (req, res) => {
     };
 
     cacheSet(cacheKey, payload);
-    res.json(payload);
+    if (lang === 'es') return res.json(payload);
+    const loc = await getCityFromCoords(latNum, lngNum, lang);
+    res.json({ ...payload, city: loc.city, country: loc.country });
   } catch (error) {
     console.error('Error fetching restaurants:', error);
-    res.status(500).json({ error: 'Failed to fetch restaurants: ' + error.message });
+    res.status(500).json({ error: say(req, 'No hemos podido cargar los restaurantes. Vuelve a intentarlo en un momento.', 'We could not load the restaurants. Try again in a moment.') });
   }
 });
 
@@ -3218,14 +3351,14 @@ app.post('/api/share', shareLimiter, async (req, res) => {
     const originLng = Number(b.origin_lng);
     if (!Number.isFinite(originLat) || !Number.isFinite(originLng)
         || Math.abs(originLat) > 90 || Math.abs(originLng) > 180) {
-      return res.status(400).json({ error: 'Origen inválido' });
+      return res.status(400).json({ error: say(req, 'Origen inválido', 'Invalid starting point') });
     }
     const places = (Array.isArray(b.places) ? b.places : [])
       .map(sanitizeSharedPlace)
       .filter(Boolean)
       .slice(0, 15);
     if (places.length < 2) {
-      return res.status(400).json({ error: 'La ruta necesita al menos 2 paradas' });
+      return res.status(400).json({ error: say(req, 'La ruta necesita al menos 2 paradas', 'A route needs at least 2 stops') });
     }
     const transport = ['driving', 'walking', 'cycling'].includes(b.transport) ? b.transport : 'walking';
     const city = String(b.city || '').slice(0, 80);
@@ -3255,22 +3388,22 @@ app.post('/api/share', shareLimiter, async (req, res) => {
     res.json({ slug });
   } catch (error) {
     console.error('Error sharing trip:', error);
-    res.status(500).json({ error: 'No se pudo crear el enlace' });
+    res.status(500).json({ error: say(req, 'No se pudo crear el enlace', 'Could not create the link') });
   }
 });
 
 app.get('/api/share/:slug', async (req, res) => {
   const slug = String(req.params.slug || '');
   if (!SHARE_SLUG_RE.test(slug)) {
-    return res.status(400).json({ error: 'Enlace no válido' });
+    return res.status(400).json({ error: say(req, 'Enlace no válido', 'That link is not valid') });
   }
   try {
     const trip = await getSharedTripCached(slug);
-    if (!trip) return res.status(404).json({ error: 'Esta ruta ya no está disponible' });
+    if (!trip) return res.status(404).json({ error: say(req, 'Esta ruta ya no está disponible', 'This route is no longer available') });
     res.json(trip);
   } catch (error) {
     console.error('Error fetching shared trip:', error);
-    res.status(500).json({ error: 'No se pudo cargar la ruta' });
+    res.status(500).json({ error: say(req, 'No se pudo cargar la ruta', 'Could not load the route') });
   }
 });
 
@@ -3290,7 +3423,19 @@ const {
   getPublishedPage,
   listPublishedPages,
   buildSiblingLinks,
+  setAlternates,
 } = require('./seoPages');
+const {
+  EN_WALK_TYPE,
+  EN_WALK_URL_SLUG,
+  CITIES_EN_LIST,
+  CITY_EN_BY_EN_SLUG,
+  CITY_EN_BY_SLUG,
+  cityPathEn,
+  walkPathEn,
+  buildWalkHtmlEn,
+  buildCityHtmlEn,
+} = require('./seoPagesEn');
 
 // Published variant pages (slug+type+date), cached 10 min like everything else.
 // Returns [] on DB hiccups so the hand-written city pages keep working.
@@ -3311,6 +3456,21 @@ const INDEX_HTML_PATH = path.join(clientDist, 'index.html');
 
 function readIndexHtml() {
   return fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+}
+
+// The English template (client/en/index.html in the source). Every /en/ page
+// is built from it the way the Spanish ones are built from index.html, and the
+// app reads its <html lang="en"> to know which language to speak.
+const INDEX_HTML_EN_PATH = path.join(clientDist, 'en', 'index.html');
+
+function readIndexHtmlEn() {
+  return fs.readFileSync(INDEX_HTML_EN_PATH, 'utf8');
+}
+
+// Whether a city's English 2-hour walk is published: it decides if the Spanish
+// page may point at a translation.
+function hasEnglishWalk(publishedList, citySlug) {
+  return publishedList.some((p) => p.city_slug === citySlug && p.page_type === EN_WALK_TYPE);
 }
 
 // Build the pre-rendered #seo-prerender block for a city landing page.
@@ -3400,6 +3560,9 @@ function buildCityHtml(city, publishedList = []) {
     `  <script type="application/ld+json">\n${JSON.stringify(breadcrumb)}\n  </script>\n</head>`
   );
 
+  const en = CITY_EN_BY_SLUG[city.slug];
+  html = setAlternates(html, en ? { es: url, en: `${SITE_ORIGIN}${cityPathEn(en)}` } : null);
+
   html = injectSeoContent(html, buildCitySeoBlock(city, publishedList), city);
   return html;
 }
@@ -3430,14 +3593,15 @@ app.get('/ciudad/:slug', async (req, res, next) => {
 // when the server starts and once a day after that, and a page renders with
 // whatever is already here. For the first minutes after a deploy that is
 // nothing, and the page is simply the one it was before this existed.
-const stopMedia = new Map(); // wikipedia tag -> { title, image } | null (no Spanish article)
+// Keyed by language and tag: the English pages want the stop's English article.
+const stopMedia = new Map(); // "<lang>|<wikipedia tag>" -> { title, image } | null (no article in that language)
 const STOP_MEDIA_GAP_MS = 700;
 const WIKIMEDIA_UA = 'RandomTripGenerator/1.0 (https://randomtripgenerator.com)';
 
-function walkStopMedia(items) {
+function walkStopMedia(items, target = 'es') {
   const out = {};
   for (const item of items || []) {
-    const entry = item && item.wikipedia ? stopMedia.get(item.wikipedia) : null;
+    const entry = item && item.wikipedia ? stopMedia.get(`${target}|${item.wikipedia}`) : null;
     if (entry) out[item.name] = entry;
   }
   return out;
@@ -3448,24 +3612,25 @@ class WikimediaBusyError extends Error {}
 // Returns { title, image } for the stop's Spanish article, null when it has
 // none, and throws WikimediaBusyError when Wikipedia didn't give an answer at
 // all — which must not be stored as "this stop has no article".
-async function resolveStopMedia(tag) {
+async function resolveStopMedia(tag, target = 'es') {
+  const to = target === 'en' ? 'en' : 'es';
   const m = /^([^:]+):(.+)$/.exec(String(tag || ''));
   if (!m || !WIKI_LANG_RE.test(m[1])) return null;
   const headers = { 'User-Agent': WIKIMEDIA_UA };
 
   let title = m[2];
-  if (m[1].toLowerCase() !== 'es') {
-    const url = `https://${m[1].toLowerCase()}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=es&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(m[2])}`;
+  if (m[1].toLowerCase() !== to) {
+    const url = `https://${m[1].toLowerCase()}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllang=${to}&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(m[2])}`;
     if (!new URL(url).hostname.endsWith('.wikipedia.org')) return null;
     const res = await fetchExternal(url, { timeoutMs: 8000, withStatus: true, headers: { ...headers } });
     if (res.status !== 200 || !Array.isArray(res.body?.query?.pages)) throw new WikimediaBusyError(`langlinks ${res.status}`);
-    const es = res.body.query.pages.flatMap((p) => p.langlinks || []).find((l) => l.lang === 'es');
-    if (!es?.title) return null;
-    title = es.title;
+    const hit = res.body.query.pages.flatMap((p) => p.langlinks || []).find((l) => l.lang === to);
+    if (!hit?.title) return null;
+    title = hit.title;
     await new Promise((r) => setTimeout(r, STOP_MEDIA_GAP_MS));
   }
 
-  const url = wikipediaSummaryUrl('es', title);
+  const url = wikipediaSummaryUrl(to, title);
   if (!url) return null;
   const res = await fetchExternal(url, { timeoutMs: 8000, withStatus: true, headers: { ...headers } });
   if (res.status === 404) return null;
@@ -3486,14 +3651,21 @@ async function warmStopMedia() {
   let resolved = 0;
   let busy = 0;
   try {
-    const published = (await listPublishedPages()).filter((p) => p.page_type === 'paseo-2h');
+    // Spanish pages first: they are the ones with traffic, and a throttled run
+    // stops before it reaches the English ones.
+    const all = await listPublishedPages();
+    const published = [
+      ...all.filter((p) => p.page_type === 'paseo-2h'),
+      ...all.filter((p) => p.page_type === EN_WALK_TYPE),
+    ];
     for (const p of published) {
-      const page = await getPublishedPage(p.city_slug, 'paseo-2h');
+      const target = p.page_type === EN_WALK_TYPE ? 'en' : 'es';
+      const page = await getPublishedPage(p.city_slug, p.page_type);
       let changed = false;
       for (const item of page?.content || []) {
         if (!item.wikipedia) continue;
         try {
-          stopMedia.set(item.wikipedia, await resolveStopMedia(item.wikipedia));
+          stopMedia.set(`${target}|${item.wikipedia}`, await resolveStopMedia(item.wikipedia, target));
           resolved += 1;
           changed = true;
         } catch (err) {
@@ -3507,7 +3679,7 @@ async function warmStopMedia() {
         await sleep(STOP_MEDIA_GAP_MS);
       }
       // The page's HTML is cached; drop it so the photos show without waiting.
-      if (changed) cache.delete(`seopage:${p.city_slug}:paseo-2h`);
+      if (changed) cache.delete(`seopage:${p.city_slug}:${p.page_type}`);
     }
     console.log(`[SEO] Fotos de paradas: ${resolved} resueltas, ${busy} sin respuesta`);
   } catch (err) {
@@ -3546,11 +3718,64 @@ app.get('/ciudad/:slug/:variant', async (req, res, next) => {
     const publishedList = await getPublishedListCached();
     const links = buildSiblingLinks(city, pageType, publishedList);
     const media = pageType === 'paseo-2h' ? walkStopMedia(page.content) : {};
-    const html = buildVariantHtml(readIndexHtml(), city, page, links, media);
+    const en = CITY_EN_BY_SLUG[city.slug];
+    const translated = pageType === 'paseo-2h' && en && hasEnglishWalk(publishedList, city.slug);
+    const html = setAlternates(
+      buildVariantHtml(readIndexHtml(), city, page, links, media),
+      translated
+        ? { es: `${SITE_ORIGIN}/ciudad/${city.slug}/${PAGE_TYPES[pageType].urlSlug}`, en: `${SITE_ORIGIN}${walkPathEn(en)}` }
+        : null
+    );
     cacheSet(cacheKey, html);
     res.type('html').send(html);
   } catch (err) {
     console.error('[ciudad/variant] render failed:', err.message);
+    next();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// English edition: /en/city/<slug> and /en/city/<slug>/2-hour-walk. The home
+// (/en/) is the built template itself, served by express.static above.
+// ---------------------------------------------------------------------------
+app.get('/en/city/:slug', async (req, res, next) => {
+  const city = CITY_EN_BY_EN_SLUG[req.params.slug];
+  if (!city) {
+    // Someone typing the Spanish slug under /en/ (sevilla for seville) gets the
+    // page they meant instead of a 404.
+    const bySpanish = CITY_EN_BY_SLUG[req.params.slug];
+    return bySpanish ? res.redirect(301, cityPathEn(bySpanish)) : next();
+  }
+  try {
+    const publishedList = await getPublishedListCached();
+    res.type('html').send(buildCityHtmlEn(readIndexHtmlEn(), city, publishedList));
+  } catch (err) {
+    console.error('[en/city] render failed:', err.message);
+    next();
+  }
+});
+
+app.get(`/en/city/:slug/${EN_WALK_URL_SLUG}`, async (req, res, next) => {
+  const city = CITY_EN_BY_EN_SLUG[req.params.slug];
+  if (!city) {
+    const bySpanish = CITY_EN_BY_SLUG[req.params.slug];
+    return bySpanish ? res.redirect(301, walkPathEn(bySpanish)) : next();
+  }
+  try {
+    const cacheKey = `seopage:${city.slug}:${EN_WALK_TYPE}`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.type('html').send(cached);
+
+    // Not translated yet: an explicit 404, never a soft one.
+    const page = await getPublishedPage(city.slug, EN_WALK_TYPE);
+    if (!page) return next();
+
+    const publishedList = await getPublishedListCached();
+    const html = buildWalkHtmlEn(readIndexHtmlEn(), city, page, publishedList, walkStopMedia(page.content, 'en'));
+    cacheSet(cacheKey, html);
+    res.type('html').send(html);
+  } catch (err) {
+    console.error('[en/city/walk] render failed:', err.message);
     next();
   }
 });
@@ -3595,34 +3820,74 @@ const LEGAL_PAGES = {
   },
 };
 
-app.get(['/privacidad', '/terminos'], (req, res) => {
-  const key = req.path.replace(/^\//, '');
-  const def = LEGAL_PAGES[key];
-  const url = `${SITE_ORIGIN}/${key}`;
-  const html = applyMetaTags(readIndexHtml(), { title: def.title, desc: def.desc, url })
+// The English pages keep the Spanish ids in window.__LEGAL__: they name the
+// document, and the app picks the language from the template.
+const LEGAL_PAGES_EN = {
+  privacy: {
+    key: 'privacidad',
+    title: 'Privacy Policy — RandomTrip',
+    desc: 'What data RandomTrip handles, what for, which third parties are involved and how to exercise your rights.',
+  },
+  terms: {
+    key: 'terminos',
+    title: 'Terms of Use — RandomTrip',
+    desc: 'Terms of use for RandomTrip: what the service offers, your responsibility when following a walking route, and the limits of liability.',
+  },
+};
+const LEGAL_EN_PATH = { privacidad: 'privacy', terminos: 'terms' };
+
+function legalHtml(template, { title, desc, url, key, alternates }) {
+  const html = applyMetaTags(template, { title, desc, url })
     // The homepage's prerendered body is the wrong content for these pages.
     .replace(/<div id="seo-prerender">[\s\S]*?<\/div>/, '')
     .replace('</head>', `<script>window.__LEGAL__=${JSON.stringify(key)};</script>\n</head>`);
-  res.type('html').send(html);
+  return setAlternates(html, alternates);
+}
+
+app.get(['/privacidad', '/terminos'], (req, res) => {
+  const key = req.path.replace(/^\//, '');
+  const def = LEGAL_PAGES[key];
+  const alternates = { es: `${SITE_ORIGIN}/${key}`, en: `${SITE_ORIGIN}/en/${LEGAL_EN_PATH[key]}` };
+  res.type('html').send(legalHtml(readIndexHtml(), { title: def.title, desc: def.desc, url: alternates.es, key, alternates }));
 });
 
-app.get('/r/:slug', async (req, res, next) => {
+app.get(['/en/privacy', '/en/terms'], (req, res) => {
+  const def = LEGAL_PAGES_EN[req.path.replace(/^\/en\//, '')];
+  const alternates = { es: `${SITE_ORIGIN}/${def.key}`, en: `${SITE_ORIGIN}${req.path}` };
+  res.type('html').send(legalHtml(readIndexHtmlEn(), { title: def.title, desc: def.desc, url: alternates.en, key: def.key, alternates }));
+});
+
+// /en/r/<slug> is the same route opened in the English app: the link carries the
+// language of whoever shared it.
+app.get(['/r/:slug', '/en/r/:slug'], async (req, res, next) => {
   const slug = String(req.params.slug || '');
   if (!SHARE_SLUG_RE.test(slug)) return next();
+  const en = req.path.startsWith('/en/');
   try {
     const trip = await getSharedTripCached(slug);
     if (!trip) return next();
     const stops = Array.isArray(trip.places) ? trip.places : [];
     const names = stops.slice(0, 3).map((p) => p && p.name).filter(Boolean).join(', ');
-    const modeLabel = trip.transport === 'cycling' ? 'en bici' : trip.transport === 'driving' ? 'en coche' : 'a pie';
-    const title = `Ruta ${modeLabel} por ${trip.city || 'la zona'}: ${stops.length} paradas — RandomTrip`;
-    const desc = `Ruta compartida por ${trip.city || 'la zona'}${names ? `: ${names} y más` : ''}. Ábrela en el mapa y empieza a caminar.`;
+    let title;
+    let desc;
+    if (en) {
+      const mode = trip.transport === 'cycling' ? 'Cycling' : trip.transport === 'driving' ? 'Driving' : 'Walking';
+      title = `${mode} route in ${trip.city || 'the area'}: ${stops.length} stops — RandomTrip`;
+      desc = `A shared route in ${trip.city || 'the area'}${names ? `: ${names} and more` : ''}. Open it on the map and start walking.`;
+    } else {
+      const modeLabel = trip.transport === 'cycling' ? 'en bici' : trip.transport === 'driving' ? 'en coche' : 'a pie';
+      title = `Ruta ${modeLabel} por ${trip.city || 'la zona'}: ${stops.length} paradas — RandomTrip`;
+      desc = `Ruta compartida por ${trip.city || 'la zona'}${names ? `: ${names} y más` : ''}. Ábrela en el mapa y empieza a caminar.`;
+    }
     // Shared routes are for the person who received the link, not for search.
     // They carry a self-referencing canonical and the homepage's prerendered
     // body, so left indexable they compete with the pages that are meant to
     // rank. `follow` keeps any link equity flowing to the home.
-    const html = applyMetaTags(readIndexHtml(), { title, desc, url: `${SITE_ORIGIN}/r/${slug}` })
-      .replace(/<meta name="robots" content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex,follow" />');
+    const html = setAlternates(
+      applyMetaTags(en ? readIndexHtmlEn() : readIndexHtml(), { title, desc, url: `${SITE_ORIGIN}${en ? '/en' : ''}/r/${slug}` })
+        .replace(/<meta name="robots" content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex,follow" />'),
+      null
+    );
     res.type('html').send(html);
   } catch (err) {
     console.error('[share page] render failed:', err.message);
@@ -3650,6 +3915,23 @@ app.get('/sitemap.xml', async (req, res) => {
       .filter((p) => PAGE_TYPES[p.page_type] && CITY_BY_SLUG[p.city_slug])
       .map((p) => ({
         loc: `${SITE_ORIGIN}/ciudad/${p.city_slug}/${PAGE_TYPES[p.page_type].urlSlug}`,
+        changefreq: 'monthly',
+        priority: '0.7',
+        lastmod: p.updated_at ? new Date(p.updated_at).toISOString().slice(0, 10) : null,
+      })),
+    // English edition.
+    { loc: `${SITE_ORIGIN}/en/`, changefreq: 'weekly', priority: '1.0' },
+    { loc: `${SITE_ORIGIN}/en/privacy`, changefreq: 'yearly', priority: '0.2' },
+    { loc: `${SITE_ORIGIN}/en/terms`, changefreq: 'yearly', priority: '0.2' },
+    ...CITIES_EN_LIST.map((c) => ({
+      loc: `${SITE_ORIGIN}${cityPathEn(c)}`,
+      changefreq: 'monthly',
+      priority: '0.8',
+    })),
+    ...publishedList
+      .filter((p) => p.page_type === EN_WALK_TYPE && CITY_EN_BY_SLUG[p.city_slug])
+      .map((p) => ({
+        loc: `${SITE_ORIGIN}${walkPathEn(CITY_EN_BY_SLUG[p.city_slug])}`,
         changefreq: 'monthly',
         priority: '0.7',
         lastmod: p.updated_at ? new Date(p.updated_at).toISOString().slice(0, 10) : null,
@@ -3689,16 +3971,18 @@ app.get('*', (req, res) => {
 
   // 404 with the app shell so the visitor still gets a usable page, and a flag so
   // it can say so instead of silently pretending to be the homepage.
+  // Under /en/ the 404 speaks English too.
+  const en = req.path === '/en' || req.path.startsWith('/en/');
   let html;
   try {
-    html = readIndexHtml();
+    html = en ? readIndexHtmlEn() : readIndexHtml();
   } catch (e) {
     return res.status(404).type('text').send('Not found');
   }
-  html = html
+  html = setAlternates(html, null)
     .replace(/<div id="seo-prerender">[\s\S]*?<\/div>/, '')
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex,follow" />')
-    .replace(/<title>[\s\S]*?<\/title>/, '<title>Esta página no existe — RandomTrip</title>')
+    .replace(/<title>[\s\S]*?<\/title>/, en ? '<title>This page does not exist — RandomTrip</title>' : '<title>Esta página no existe — RandomTrip</title>')
     .replace('</head>', '<script>window.__NOTFOUND__=true;</script>\n</head>');
   res.status(404).type('html').send(html);
 });
@@ -3723,7 +4007,12 @@ async function startServer() {
   // no-op and every /ciudad page ships with the homepage's title/canonical —
   // catch that here instead of in Search Console weeks later.
   try {
-    const missing = assertIndexPatterns(readIndexHtml());
+    const missing = [
+      ...assertIndexPatterns(readIndexHtml()),
+      ...(fs.existsSync(INDEX_HTML_EN_PATH)
+        ? assertIndexPatterns(readIndexHtmlEn()).map((m) => `en: ${m}`)
+        : ['en/index.html (falta la plantilla en inglés: /en/* no funcionará)']),
+    ];
     if (missing.length) {
       console.error(`[SEO][ALERT] index.html ya no casa con los patrones: ${missing.join(', ')}. Las páginas /ciudad/* saldrán con metadatos del home hasta arreglarlo.`);
     }
@@ -3776,6 +4065,8 @@ module.exports = {
   reconcileCivicBuildings,
   canonicalRedirectTarget,
   spanishWikipediaTitle,
+  wikipediaTitleIn,
+  fallbackDescription,
   // For tests that need the real middleware stack (response headers).
   app,
 };

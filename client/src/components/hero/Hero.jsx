@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CityPlanner from './CityPlanner';
+import { t, isEn } from '../../i18n/index.js';
 
 // Real travel photography is the hero. Photos: Unsplash CDN (credited in footer).
 const photo = (id, w, h) =>
@@ -11,14 +12,14 @@ const photo = (id, w, h) =>
 // plausible-looking numbers here would make a decorative card indistinguishable
 // from a real result. The card is labelled "Ejemplo" for the same reason.
 const SHOWCASE = [
-  { city: 'Madrid', name: 'Plaza Mayor', cat: 'Monumento', photo: '1539037116277-4db20889f2d4' },
-  { city: 'Sevilla', name: 'La Giralda', cat: 'Monumento', photo: '1534106659956-d02ca15d30fb' },
-  { city: 'Granada', name: 'La Alhambra', cat: 'Histórico', photo: '1620677368158-32b1293fac36' },
-  { city: 'Barcelona', name: 'Sagrada Família', cat: 'Monumento', photo: '1583422409516-2895a77efded' },
-  { city: 'Toledo', name: 'Catedral de Toledo', cat: 'Histórico', photo: '1670691377549-155175463898' },
-  { city: 'Córdoba', name: 'Mezquita-Catedral', cat: 'Histórico', photo: '1632904080322-e71e16a5987f' },
-  { city: 'Valencia', name: 'Ciudad de las Artes', cat: 'Cultural', photo: '1529437971227-3344caa48ce2' },
-  { city: 'Málaga', name: 'Centro histórico', cat: 'Clásico', photo: '1512753360435-329c4535a9a7' },
+  { city: 'Madrid', name: 'Plaza Mayor', cat: t('Monumento'), photo: '1539037116277-4db20889f2d4' },
+  { city: t('Sevilla'), name: 'La Giralda', cat: t('Monumento'), photo: '1534106659956-d02ca15d30fb' },
+  { city: 'Granada', name: t('La Alhambra'), cat: t('Histórico'), photo: '1620677368158-32b1293fac36' },
+  { city: 'Barcelona', name: 'Sagrada Família', cat: t('Monumento'), photo: '1583422409516-2895a77efded' },
+  { city: 'Toledo', name: t('Catedral de Toledo'), cat: t('Histórico'), photo: '1670691377549-155175463898' },
+  { city: 'Córdoba', name: t('Mezquita-Catedral'), cat: t('Histórico'), photo: '1632904080322-e71e16a5987f' },
+  { city: 'Valencia', name: t('Ciudad de las Artes'), cat: 'Cultural', photo: '1529437971227-3344caa48ce2' },
+  { city: 'Málaga', name: t('Centro histórico'), cat: t('Clásico'), photo: '1512753360435-329c4535a9a7' },
 ];
 
 // A small stack of real places — previews the swipe deck the product is built on.
@@ -45,12 +46,12 @@ function HeroDeck() {
           style={{ backgroundImage: `url(${photo(front.photo, 600, 600)})` }}
         >
           <span className="hero-deck-chip">{front.cat}</span>
-          <span className="hero-deck-dist">Ejemplo</span>
+          <span className="hero-deck-dist">{t('Ejemplo')}</span>
         </div>
         <div className="hero-deck-info">
           <h3 className="hero-deck-name">{front.name}</h3>
           <div className="hero-deck-meta">
-            <span>{front.city} · a pie</span>
+            <span>{t('{city} · a pie', { city: front.city })}</span>
           </div>
         </div>
       </article>
@@ -91,14 +92,21 @@ export default function Hero({ onExplore, plannerRequested = false, onPlannerReq
     <section className="hero">
       <div className="hero-layout">
         <div className="hero-intro">
-          <span className="hero-eyebrow">Cerca de ti · a pie</span>
+          <span className="hero-eyebrow">{t('Cerca de ti · a pie')}</span>
           <h1>
-            Qué ver cerca de ti, <br /><em>ahora mismo</em>
+            {t('Qué ver cerca de ti,')} <br /><em>{t('ahora mismo')}</em>
           </h1>
-          <p className="subtitle">
-            Detecta dónde estás y te monta una <strong>ruta a pie</strong> por los mejores
-            sitios de alrededor, o te enseña dónde comer bien. Gratis y sin registro.
-          </p>
+          {isEn ? (
+            <p className="subtitle">
+              It finds where you are and builds a <strong>walking route</strong> through the best
+              places around you, or shows you where to eat well. Free, no sign-up.
+            </p>
+          ) : (
+            <p className="subtitle">
+              Detecta dónde estás y te monta una <strong>ruta a pie</strong> por los mejores
+              sitios de alrededor, o te enseña dónde comer bien. Gratis y sin registro.
+            </p>
+          )}
         </div>
 
         {/* Las acciones van ANTES del ejemplo en el DOM. En móvil el mazo se
@@ -115,8 +123,8 @@ export default function Hero({ onExplore, plannerRequested = false, onPlannerReq
                 relleno pino en uno y el borde de 2px en el otro contradecían
                 "mismo peso". El antetítulo dice de qué trabajo se trata. */}
             <button type="button" className="hero-cta" onClick={() => onExplore('sitios')}>
-              <span className="hero-cta-kicker">Ruta a pie</span>
-              <span className="hero-cta-label">Generar mi ruta</span>
+              <span className="hero-cta-kicker">{t('Ruta a pie')}</span>
+              <span className="hero-cta-label">{t('Generar mi ruta')}</span>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
@@ -128,8 +136,8 @@ export default function Hero({ onExplore, plannerRequested = false, onPlannerReq
                 <path d="M7 2v20" />
                 <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7" />
               </svg>
-              <span className="hero-cta-kicker">Dónde comer</span>
-              <span className="hero-cta-label">Restaurantes cerca</span>
+              <span className="hero-cta-kicker">{t('Dónde comer')}</span>
+              <span className="hero-cta-label">{t('Restaurantes cerca')}</span>
             </button>
           </div>
 
@@ -152,7 +160,7 @@ export default function Hero({ onExplore, plannerRequested = false, onPlannerReq
             <svg width="9.3" height="10.7" viewBox="2.1 0.1 19.8 22.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
             </svg>
-            <span className="pt-label">Planificar otra ciudad</span>
+            <span className="pt-label">{t('Planificar otra ciudad')}</span>
             <svg className={`planner-toggle-chevron${plannerOpen ? ' is-open' : ''}`} width="10.7" height="10.7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 9l6 6 6-6" />
             </svg>

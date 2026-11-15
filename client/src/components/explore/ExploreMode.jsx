@@ -13,6 +13,7 @@ import WalkMode from './WalkMode';
 import Icon from '../ui/Icon';
 import { metersBetween } from '../../lib/walk';
 import { formatKm } from '../../lib/format';
+import { t } from '../../i18n/index.js';
 
 // Explore mode assumes the user is on foot with spare time right now.
 const EXPLORE_RADIUS_KM = 2;
@@ -165,7 +166,7 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
         track('restaurants_loaded', { city: data.city || '', count: (data.restaurants || []).length });
       })
       .catch((e) => {
-        setRestError(e?.message || 'No hemos podido consultar los restaurantes ahora mismo. Vuelve a intentarlo en un momento.');
+        setRestError(e?.message || t('No hemos podido consultar los restaurantes ahora mismo. Vuelve a intentarlo en un momento.'));
       });
   }, [origin?.lat, origin?.lng, restaurants, preloaded, view, restRetry]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -226,26 +227,26 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
   // ---- Boot states (sitios flow only — restaurantes renders its own) ----
   if (view === 'sitios' && !candidates) {
     return (
-      <div className="xp-overlay" role="dialog" aria-modal="true" aria-label="Explora ahora">
-        <button type="button" className="xp-top-btn xp-boot-close" onClick={handleClose} aria-label="Cerrar">
+      <div className="xp-overlay" role="dialog" aria-modal="true" aria-label={t('Explora ahora')}>
+        <button type="button" className="xp-top-btn xp-boot-close" onClick={handleClose} aria-label={t('Cerrar')}>
           <CloseIcon />
         </button>
         {generationError ? (
           <div className="xp-boot">
             <div className="xp-boot-icon"><Icon name={isLocationError(generationError) ? 'pinOff' : 'compass'} size={30} /></div>
-            <h2>No hemos podido explorar</h2>
+            <h2>{t('No hemos podido explorar')}</h2>
             <p>{generationError}</p>
             {/* We can't locate them: searching a city is the way forward, and
                 "Reintentar" alone was a dead end when the browser said no. */}
             {onSearchCity && isLocationError(generationError) ? (
               <div className="xp-boot-actions">
-                <button type="button" className="xp-cta" onClick={onSearchCity}>Buscar una ciudad</button>
-                <button type="button" className="xp-ghost-btn" onClick={launch}>Reintentar</button>
+                <button type="button" className="xp-cta" onClick={onSearchCity}>{t('Buscar una ciudad')}</button>
+                <button type="button" className="xp-ghost-btn" onClick={launch}>{t('Reintentar')}</button>
               </div>
             ) : (
               <div className="xp-boot-actions">
-                <button type="button" className="xp-cta" onClick={launch}>Reintentar</button>
-                <button type="button" className="xp-ghost-btn" onClick={handleClose}>Volver al inicio</button>
+                <button type="button" className="xp-cta" onClick={launch}>{t('Reintentar')}</button>
+                <button type="button" className="xp-ghost-btn" onClick={handleClose}>{t('Volver al inicio')}</button>
               </div>
             )}
           </div>
@@ -255,8 +256,8 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
               <span /><span /><span />
               <div className="xp-radar-dot" />
             </div>
-            <h2>Explorando a tu alrededor</h2>
-            <p>{statusMessage || 'Buscando lugares cerca de ti…'}</p>
+            <h2>{t('Explorando a tu alrededor')}</h2>
+            <p>{statusMessage || t('Buscando lugares cerca de ti…')}</p>
           </div>
         )}
       </div>
@@ -277,11 +278,11 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
     <>
       <div className="xp-head-row">
         <div className="xp-head-text">
-          <span className="xp-head-title">Tu ruta{city ? ` por ${city}` : ''}</span>
+          <span className="xp-head-title">{city ? t('Tu ruta por {city}', { city }) : t('Tu ruta')}</span>
           <span className="xp-head-sub">
             {routeDistance != null && formatKm(routeDistance)}
-            {routeDuration != null && ` · ${formatDuration(routeDuration)} a pie`}
-            {` · ${routePlaces.length} paradas`}
+            {routeDuration != null && ` · ${t('{duration} a pie', { duration: formatDuration(routeDuration) })}`}
+            {` · ${t('{n} paradas', { n: routePlaces.length })}`}
           </span>
         </div>
       </div>
@@ -291,7 +292,7 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
             street than we will ever be, and the walk screen hands each leg back to
             it. What it can't do is tell you what you're looking at. */}
         <button type="button" className="xp-cta" onClick={() => setWalking(true)}>
-          Empezar el paseo
+          {t('Empezar el paseo')}
         </button>
         {dirUrl && (
           <a
@@ -301,11 +302,11 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
             rel="noopener noreferrer"
             onClick={() => track('gmaps_opened', { city, stops: routePlaces.length })}
           >
-            Ver en Maps
+            {t('Ver en Maps')}
           </a>
         )}
-        <button type="button" className="xp-ghost-btn" onClick={backToCandidates}>Cambiar sitios</button>
-        <button type="button" className="xp-ghost-btn" onClick={shareTrip} aria-label="Compartir ruta">
+        <button type="button" className="xp-ghost-btn" onClick={backToCandidates}>{t('Cambiar sitios')}</button>
+        <button type="button" className="xp-ghost-btn" onClick={shareTrip} aria-label={t('Compartir ruta')}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
             <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
@@ -331,28 +332,28 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
   }
 
   return (
-    <div className="xp-overlay" role="dialog" aria-modal="true" aria-label="Explora ahora">
+    <div className="xp-overlay" role="dialog" aria-modal="true" aria-label={t('Explora ahora')}>
       {/* Top bar: close · segmented Sitios/Restaurantes · weather */}
       <div className={`xp-top${!showSitiosRoute ? ' xp-top-deck' : ''}`}>
-        <button type="button" className="xp-top-btn" onClick={handleClose} aria-label="Cerrar exploración">
+        <button type="button" className="xp-top-btn" onClick={handleClose} aria-label={t('Cerrar exploración')}>
           <CloseIcon />
         </button>
 
         {!showSitiosRoute && (
-          <div className="xp-seg" role="tablist" aria-label="Vista">
+          <div className="xp-seg" role="tablist" aria-label={t('Vista')}>
             <button
               type="button" role="tab" aria-selected={view === 'sitios'}
               className={`xp-seg-btn${view === 'sitios' ? ' is-on' : ''}`}
               onClick={showSitios}
             >
-              Sitios
+              {t('Sitios')}
             </button>
             <button
               type="button" role="tab" aria-selected={view === 'restaurantes'}
               className={`xp-seg-btn${view === 'restaurantes' ? ' is-on' : ''}`}
               onClick={() => setView('restaurantes')}
             >
-              Restaurantes
+              {t('Restaurantes')}
             </button>
           </div>
         )}
@@ -405,7 +406,7 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
               ))}
             </ol>
             <ActivityPromo city={city} />
-            <RestaurantStrip restaurants={restaurants || []} title="Para reponer fuerzas" />
+            <RestaurantStrip restaurants={restaurants || []} title={t('Para reponer fuerzas')} />
           </ExploreSheet>
 
           {cardStop && (
@@ -421,7 +422,7 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
                   type="button"
                   className="xp-top-btn xp-cardmodal-close"
                   onClick={() => setCardStop(null)}
-                  aria-label="Cerrar"
+                  aria-label={t('Cerrar')}
                 >
                   <CloseIcon />
                 </button>
@@ -450,21 +451,25 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
                   from a /ciudad/* page or the planner, the visitor is somewhere
                   else entirely and initialLocation says so. */}
               <span className="xp-deck-title">
-                {initialLocation ? `Qué ver en ${city || 'la zona'}` : `Cerca de ti${city ? ` · ${city}` : ''}`}
+                {initialLocation ? t('Qué ver en {city}', { city: city || t('la zona') }) : `${t('Cerca de ti')}${city ? ` · ${city}` : ''}`}
               </span>
               <span className="xp-deck-counter">{deckIndex + 1} / {candidates.length}</span>
             </div>
           }
           footer={
             <div className="xp-deck-footer">
-              <p className="xp-deck-hint">Repasa los sitios · quita los que no te encajen</p>
+              <p className="xp-deck-hint">{t('Repasa los sitios · quita los que no te encajen')}</p>
               <button
                 type="button"
                 className="xp-cta"
                 disabled={selectedCount < 2 || isGenerating}
                 onClick={handleBuildRoute}
               >
-                {isGenerating ? 'Calculando ruta…' : `Crear ruta · ${selectedCount} parada${selectedCount === 1 ? '' : 's'}`}
+                {isGenerating
+                  ? t('Calculando ruta…')
+                  : selectedCount === 1
+                    ? t('Crear ruta · {n} parada', { n: selectedCount })
+                    : t('Crear ruta · {n} paradas', { n: selectedCount })}
               </button>
             </div>
           }
@@ -493,23 +498,23 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
                 across the whole screen on desktop. */}
             <div className="xp-boot-actions">
               {onSearchCity && isLocationError(restError) && (
-                <button type="button" className="xp-cta" onClick={onSearchCity}>Buscar una ciudad</button>
+                <button type="button" className="xp-cta" onClick={onSearchCity}>{t('Buscar una ciudad')}</button>
               )}
               <button
                 type="button"
                 className={onSearchCity && isLocationError(restError) ? 'xp-ghost-btn' : 'xp-cta'}
                 onClick={origin ? retryRestaurants : launch}
               >
-                Reintentar
+                {t('Reintentar')}
               </button>
             </div>
           </div>
         ) : restaurants === null ? (
-          <div className="xp-deck-msg"><div className="xp-radar xp-radar-sm" aria-hidden="true"><span /><span /><div className="xp-radar-dot" /></div><p>Buscando restaurantes cerca…</p></div>
+          <div className="xp-deck-msg"><div className="xp-radar xp-radar-sm" aria-hidden="true"><span /><span /><div className="xp-radar-dot" /></div><p>{t('Buscando restaurantes cerca…')}</p></div>
         ) : restaurants.length === 0 ? (
           <div className="xp-deck-msg">
             <div className="xp-boot-icon"><Icon name="utensils" size={30} /></div>
-            <p>No hemos encontrado restaurantes valorados aquí cerca.</p>
+            <p>{t('No hemos encontrado restaurantes valorados aquí cerca.')}</p>
           </div>
         ) : (
           <ExploreDeck
@@ -518,13 +523,13 @@ export default function ExploreMode({ onClose, onSearchCity = null, initialView 
             onIndexChange={setRestIndex}
             header={
               <div className="xp-deck-header">
-                <span className="xp-deck-title">Para comer{city ? ` · ${city}` : ''}</span>
+                <span className="xp-deck-title">{t('Para comer')}{city ? ` · ${city}` : ''}</span>
                 <span className="xp-deck-counter">{restIndex + 1} / {restaurants.length}</span>
               </div>
             }
             footer={
               <div className="xp-deck-footer">
-                <p className="xp-deck-hint">Los mejor valorados a menos de 1,5 km · guarda con el corazón</p>
+                <p className="xp-deck-hint">{t('Los mejor valorados a menos de 1,5 km · guarda con el corazón')}</p>
               </div>
             }
             renderCard={(i) => (

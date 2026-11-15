@@ -1,7 +1,8 @@
+import { t } from '../i18n/index.js';
 export const TRANSPORTS = [
-  { key: 'driving', label: 'Coche' },
-  { key: 'walking', label: 'A pie' },
-  { key: 'cycling', label: 'Bici' },
+  { key: 'driving', label: t('Coche') },
+  { key: 'walking', label: t('A pie') },
+  { key: 'cycling', label: t('Bici') },
 ];
 
 export const SLIDER_DEFAULTS = {

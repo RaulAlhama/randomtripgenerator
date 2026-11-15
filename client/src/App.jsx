@@ -20,11 +20,13 @@ import ProfileView from './components/profile/ProfileView';
 import Toast from './components/ui/Toast';
 import ExploreMode from './components/explore/ExploreMode';
 import { track } from './services/analytics';
+import { t, homePath } from './i18n/index.js';
 import './styles/explore.css';
 
-// /r/:slug = a shared route link; open it straight into the route view.
+// /r/:slug (or /en/r/:slug) = a shared route link; open it straight into the
+// route view.
 function sharedSlugFromPath() {
-  const m = window.location.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,16})$/);
+  const m = window.location.pathname.match(/^(?:\/en)?\/r\/([A-Za-z0-9_-]{4,16})$/);
   return m ? m[1] : null;
 }
 
@@ -88,7 +90,7 @@ function AppShell() {
 
   const closeExplore = () => {
     // Leaving a shared route: drop /r/:slug so refresh/share-from-here point home.
-    if (explore?.sharedSlug) window.history.replaceState(null, '', '/');
+    if (explore?.sharedSlug) window.history.replaceState(null, '', homePath());
     setExplore(null);
   };
 
@@ -101,7 +103,7 @@ function AppShell() {
   const [plannerRequested, setPlannerRequested] = useState(false);
   const searchCity = () => {
     if (city || legal) {
-      window.location.assign('/#planificar');
+      window.location.assign(homePath('#planificar'));
       return;
     }
     closeExplore();
@@ -128,7 +130,7 @@ function AppShell() {
     track('page_walk_opened', { city: city.name, stops: pageWalk.stops.length });
     openSavedRouteInOverlay({
       city: city.name,
-      country: city.country || 'España',
+      country: city.country || t('España'),
       places: pageWalk.stops,
       origin_lat: city.lat,
       origin_lng: city.lng,
@@ -151,7 +153,7 @@ function AppShell() {
           <>
             {notFound && (
               <p className="notfound-notice" role="status">
-                Esa página no existe. Te dejamos en la portada.
+                {t('Esa página no existe. Te dejamos en la portada.')}
               </p>
             )}
             <Hero

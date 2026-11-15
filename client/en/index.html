@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Walking route generator for any city — RandomTrip</title>
+  <meta name="description" content="See what there is to visit near you and build a walking route through real places in any city in the world, in seconds. With photos, ratings and the best-rated restaurants nearby. Free, no sign-up." />
+  <meta name="theme-color" content="#3f6a64" />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <meta name="keywords" content="things to do near me, walking route generator, self-guided walking tour, what to see, walking itinerary, things to do in, restaurants nearby" />
+  <meta name="author" content="RandomTrip" />
+  <link rel="canonical" href="https://randomtripgenerator.com/en/" />
+  <!-- The same page in each language. The server rewrites these three for every
+       page that exists in both, and removes them where there is no counterpart. -->
+  <link rel="alternate" hreflang="es" href="https://randomtripgenerator.com/" />
+  <link rel="alternate" hreflang="en" href="https://randomtripgenerator.com/en/" />
+  <link rel="alternate" hreflang="x-default" href="https://randomtripgenerator.com/en/" />
+
+  <!-- Search Console is verified through the DNS TXT record on the domain
+       property, so no verification meta tag is needed here. -->
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Walking route generator — RandomTrip" />
+  <meta property="og:description" content="Find out what to visit in any city in the world: a walking route through real places, with photos and ratings. Free, no sign-up." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://randomtripgenerator.com/en/" />
+  <meta property="og:site_name" content="RandomTrip" />
+  <meta property="og:locale" content="en_US" />
+  <!-- 1200x630 social card. This used to point at the 512x512 logo, which every
+       network rendered as a cropped thumbnail instead of a wide card. -->
+  <meta property="og:image" content="https://randomtripgenerator.com/icons/og-default.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="RandomTrip — walking routes through real places, in seconds." />
+
+  <!-- Twitter Card. title/description are rewritten per page by applyMetaTags,
+       so a shared city page doesn't announce the homepage. -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Walking route generator — RandomTrip" />
+  <meta name="twitter:description" content="Walking routes and itineraries in any city. Free, no sign-up." />
+  <meta name="twitter:image" content="https://randomtripgenerator.com/icons/og-default.png" />
+
+  <!-- Structured data (JSON-LD): tells Google this is a free web app -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "RandomTrip",
+    "alternateName": "Random Trip Generator",
+    "url": "https://randomtripgenerator.com/en/",
+    "description": "Build a walking route through real places near you, in any city in the world and in seconds, with photos, ratings and opening hours.",
+    "applicationCategory": "TravelApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires modern browser with JavaScript",
+    "inLanguage": "en",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "EUR"
+    },
+    "featureList": [
+      "Walking routes through real places, none made up",
+      "Photos, ratings and opening hours for each place",
+      "The best-rated restaurants in the area",
+      "Live weather at your destination",
+      "Any city in the world",
+      "No sign-up needed"
+    ]
+  }
+  </script>
+
+  <!-- FAQ structured data — eligible for rich results and gives crawlers
+       substantial, keyword-aligned text without depending on JS rendering. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is RandomTrip?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "RandomTrip is a free walking route generator that builds an itinerary for you in any city in the world. It shows you the real places around you and puts them in order as a walking route, so you find out what to visit in seconds, with no sign-up."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does the route generator work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You pick a starting point (your location or any city) and RandomTrip shows you the real places around it one by one: you drop the ones that do not appeal and build the route with the rest. It draws the walk on the map, ordered so you do not double back, and you can open it in Google Maps to start walking."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What do you get for each place?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Each stop comes with a photo, its distance from your starting point, its rating and opening hours when available, and a short description of what the place is and why it is worth a stop. Every place exists: none is made up."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is it free, and do I need to sign up?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "RandomTrip is completely free and needs no sign-up. The routes you build are saved on your device so you can open them again."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <!-- Inline styles for the pre-rendered SEO content below. React replaces
+       #root on mount, so this only paints for crawlers and during the brief
+       pre-hydration moment — the background matches the app to avoid a flash. -->
+  <style>
+    #seo-prerender {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #1c1008;
+      line-height: 1.6;
+    }
+    #seo-prerender h1 { font-size: 2rem; line-height: 1.2; margin-bottom: 0.75rem; }
+    #seo-prerender h2 { font-size: 1.25rem; margin: 1.75rem 0 0.5rem; }
+    #seo-prerender p { margin-bottom: 0.75rem; color: #5c3d28; }
+    #seo-prerender ul { margin: 0 0 0.75rem 1.25rem; color: #5c3d28; }
+    /* Stop photos and walking detail on the 2-hour pages. Sized here as well as
+       in index.css so the photos don't paint at full size before React mounts. */
+    #seo-prerender h3 { font-size: 1rem; margin: 1.1rem 0 0.25rem; }
+    #seo-prerender li.seo-stop::after { content: ''; display: block; clear: both; }
+    #seo-prerender .seo-stop-photo { float: right; margin: 0.15rem 0 0.4rem 0.85rem; }
+    #seo-prerender .seo-stop-photo img { display: block; width: 108px; height: 81px; object-fit: cover; border-radius: 8px; }
+    #seo-prerender .seo-stop-meta { display: block; margin-top: 0.25rem; font-size: 0.875rem; }
+    @media (prefers-color-scheme: dark) {
+      #seo-prerender { color: #f0eae0; }
+      #seo-prerender p, #seo-prerender ul { color: #c7bdae; }
+    }
+  </style>
+
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/logo.png" sizes="any" />
+  <link rel="apple-touch-icon" href="/icons/logo.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700;9..144,800;9..144,900&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Pre-rendered SEO content. Crawlers index this without executing JS;
+       React replaces it on mount via createRoot. Keep it in sync with the
+       real app's value proposition. -->
+  <div id="root">
+    <div id="seo-prerender">
+      <h1>Walking route generator for any city</h1>
+      <p>
+        RandomTrip builds <strong>walking routes</strong> in any city in the world in
+        seconds. Tell it where you want to explore from and see what there is to visit:
+        monuments, viewpoints, historic squares and quiet corners, put in order as an
+        itinerary you can do on foot. Free, no sign-up.
+      </p>
+
+      <h2>What you can do with RandomTrip</h2>
+      <ul>
+        <li><strong>Build walking routes:</strong> itineraries through real places, none made up.</li>
+        <li><strong>See photos, ratings and opening hours</strong> for each stop, with its distance from your starting point.</li>
+        <li><strong>Find the best restaurants:</strong> the best-rated places to eat in the area you choose.</li>
+        <li><strong>Check the weather</strong> at your destination before you set off.</li>
+        <li><strong>Open the route in Google Maps</strong> to start walking, or share it with a link.</li>
+      </ul>
+
+      <h2>How it works</h2>
+      <p>
+        Pick a starting point (your location or any city) and RandomTrip shows you the
+        places around it one by one: you drop the ones that do not appeal and build the
+        route with the rest. Each stop comes with a description, a photo and practical
+        information to help you make the most of the visit.
+      </p>
+
+      <h2>Routes by city</h2>
+      <p>See what to visit and build your itinerary in some of the most visited cities in Spain and the rest of Europe:</p>
+      <ul>
+        <li><a href="/en/city/madrid">Things to do in Madrid</a></li>
+        <li><a href="/en/city/barcelona">Things to do in Barcelona</a></li>
+        <li><a href="/en/city/seville">Things to do in Seville</a></li>
+        <li><a href="/en/city/valencia">Things to do in Valencia</a></li>
+        <li><a href="/en/city/granada">Things to do in Granada</a></li>
+        <li><a href="/en/city/bilbao">Things to do in Bilbao</a></li>
+        <li><a href="/en/city/malaga">Things to do in Málaga</a></li>
+        <li><a href="/en/city/zaragoza">Things to do in Zaragoza</a></li>
+        <li><a href="/en/city/san-sebastian">Things to do in San Sebastián</a></li>
+        <li><a href="/en/city/cordoba">Things to do in Córdoba</a></li>
+        <li><a href="/en/city/toledo">Things to do in Toledo</a></li>
+        <li><a href="/en/city/santiago-de-compostela">Things to do in Santiago de Compostela</a></li>
+        <li><a href="/en/city/salamanca">Things to do in Salamanca</a></li>
+        <li><a href="/en/city/segovia">Things to do in Segovia</a></li>
+        <li><a href="/en/city/cadiz">Things to do in Cádiz</a></li>
+        <li><a href="/en/city/caceres">Things to do in Cáceres</a></li>
+        <li><a href="/en/city/ronda">Things to do in Ronda</a></li>
+        <li><a href="/en/city/girona">Things to do in Girona</a></li>
+        <li><a href="/en/city/leon">Things to do in León</a></li>
+        <li><a href="/en/city/burgos">Things to do in Burgos</a></li>
+        <li><a href="/en/city/oviedo">Things to do in Oviedo</a></li>
+        <li><a href="/en/city/cuenca">Things to do in Cuenca</a></li>
+        <li><a href="/en/city/avila">Things to do in Ávila</a></li>
+        <li><a href="/en/city/merida">Things to do in Mérida</a></li>
+        <li><a href="/en/city/palma-de-mallorca">Things to do in Palma de Mallorca</a></li>
+        <li><a href="/en/city/alicante">Things to do in Alicante</a></li>
+        <li><a href="/en/city/pamplona">Things to do in Pamplona</a></li>
+        <li><a href="/en/city/valladolid">Things to do in Valladolid</a></li>
+        <li><a href="/en/city/lisbon">Things to do in Lisbon</a></li>
+        <li><a href="/en/city/porto">Things to do in Porto</a></li>
+        <li><a href="/en/city/paris">Things to do in Paris</a></li>
+        <li><a href="/en/city/rome">Things to do in Rome</a></li>
+        <li><a href="/en/city/florence">Things to do in Florence</a></li>
+        <li><a href="/en/city/venice">Things to do in Venice</a></li>
+        <li><a href="/en/city/london">Things to do in London</a></li>
+        <li><a href="/en/city/amsterdam">Things to do in Amsterdam</a></li>
+        <li><a href="/en/city/berlin">Things to do in Berlin</a></li>
+        <li><a href="/en/city/prague">Things to do in Prague</a></li>
+        <li><a href="/en/city/vienna">Things to do in Vienna</a></li>
+        <li><a href="/en/city/budapest">Things to do in Budapest</a></li>
+      </ul>
+
+      <h2>Ready-made routes</h2>
+      <p>Itineraries already put together with real places, for when you are short on time:</p>
+      <ul>
+        <li><a href="/en/city/madrid/2-hour-walk">What to see in Madrid in 2 hours on foot</a></li>
+        <li><a href="/en/city/barcelona/2-hour-walk">What to see in Barcelona in 2 hours on foot</a></li>
+        <li><a href="/en/city/seville/2-hour-walk">What to see in Seville in 2 hours on foot</a></li>
+        <li><a href="/en/city/rome/2-hour-walk">What to see in Rome in 2 hours on foot</a></li>
+        <li><a href="/en/city/paris/2-hour-walk">What to see in Paris in 2 hours on foot</a></li>
+        <li><a href="/en/city/lisbon/2-hour-walk">What to see in Lisbon in 2 hours on foot</a></li>
+      </ul>
+
+      <h2>Frequently asked questions</h2>
+      <p><strong>Is it free?</strong> Yes, RandomTrip is completely free and you do not need to sign up to build routes.</p>
+      <p><strong>Which cities does it work in?</strong> Any city in the world, large or small.</p>
+      <p><strong>What comes with each stop?</strong> A photo, the distance from your starting point, its rating and opening hours when available, and a description of what the place is.</p>
+
+      <p><noscript>You need to enable JavaScript to use the interactive app.</noscript></p>
+    </div>
+  </div>
+
+  <!-- Server-rendered content for /ciudad/* and /en/city/* pages, and the reason it lives HERE
+       rather than inside #root: createRoot() replaces everything in #root on
+       mount, so the block above only ever reaches a crawler that doesn't run JS.
+       Google does run JS, which meant all 48 city URLs were indexing the
+       rendered homepage instead of their own unique text. Anything that has to
+       survive into the indexed DOM cannot live inside #root.
+       CityLanding adopts this into the React tree on mount so it ends up above
+       the footer instead of orphaned below it. Empty on the homepage. -->
+  <div id="seo-content"></div>
+
+  <script type="module" src="/src/main.jsx"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

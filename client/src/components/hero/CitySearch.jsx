@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTrip } from '../../context/TripContext';
 import { useToast } from '../../context/ToastContext';
 import { searchCity, resolveCity } from '../../services/api';
+import { t } from '../../i18n/index.js';
 
 // Google bills autocomplete per session: all keystrokes + the final resolve
 // share one token, regenerated after each selection.
@@ -53,7 +54,7 @@ export default function CitySearch() {
         lng = loc.lng;
       } catch (error) {
         console.error('Error al resolver la ciudad:', error);
-        showToast('No se pudo localizar la ciudad, inténtalo de nuevo', 'error');
+        showToast(t('No se pudo localizar la ciudad, inténtalo de nuevo'), 'error');
         return;
       }
     }
@@ -89,7 +90,7 @@ export default function CitySearch() {
     <div className="search-wrapper" ref={wrapperRef}>
       <input
         type="text"
-        placeholder="Busca una ciudad..."
+        placeholder={t('Busca una ciudad...')}
         value={query}
         onChange={handleInputChange}
         autoComplete="off"
@@ -98,8 +99,8 @@ export default function CitySearch() {
         {results.length === 0 && showResults ? (
           <div className="city-result-item no-results">
             {query.trim().length < 5
-              ? 'Sigue escribiendo el nombre…'
-              : 'Sin coincidencias. Prueba con otro nombre.'}
+              ? t('Sigue escribiendo el nombre…')
+              : t('Sin coincidencias. Prueba con otro nombre.')}
           </div>
         ) : (
           results.map((city, index) => (

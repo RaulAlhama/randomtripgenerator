@@ -3,6 +3,7 @@ import Icon from '../ui/Icon';
 import { track } from '../../services/analytics';
 import { formatDecimal } from '../../lib/format';
 import { cssUrl } from '../../lib/cssUrl';
+import { t } from '../../i18n/index.js';
 
 // One full-screen restaurant card in the swipe deck. The first card in the
 // deck is flagged `featured` — this is the slot that can later become paid
@@ -33,16 +34,16 @@ export default function DeckRestaurantCard({ restaurant: r, featured, city = '' 
             mapsUrl: r.mapsUrl || null,
           }}
         />
-        {featured && <span className="xp-rcard-badge">Destacado</span>}
-        {r.openNow === true && <span className="xp-rcard-open">Abierto ahora</span>}
-        {r.openNow === false && <span className="xp-rcard-open is-closed">Cerrado</span>}
+        {featured && <span className="xp-rcard-badge">{t('Destacado')}</span>}
+        {r.openNow === true && <span className="xp-rcard-open">{t('Abierto ahora')}</span>}
+        {r.openNow === false && <span className="xp-rcard-open is-closed">{t('Cerrado')}</span>}
       </div>
 
       <div className="xp-rcard-body">
         <h3 className="xp-rcard-name">{r.name}</h3>
         <div className="xp-rcard-meta">
           <span className="xp-rcard-stars">★ {r.rating != null && formatDecimal(r.rating)}</span>
-          <span className="xp-rcard-count">({r.userRatingsTotal} reseñas)</span>
+          <span className="xp-rcard-count">{t('({n} reseñas)', { n: r.userRatingsTotal })}</span>
           {priceLabel && <span className="xp-rcard-price">{priceLabel}</span>}
         </div>
         {r.address && <p className="xp-rcard-desc">{r.address}</p>}
@@ -58,7 +59,7 @@ export default function DeckRestaurantCard({ restaurant: r, featured, city = '' 
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
           </svg>
-          Cómo llegar
+          {t('Cómo llegar')}
         </a>
       </div>
     </article>

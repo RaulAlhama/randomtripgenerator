@@ -5,6 +5,7 @@ import {
   evaluateFix, formatMeters, walkingMinutes, legDirectionsUrl,
   walkId, loadWalk, saveWalk, clearWalk, nextStopIndex, metersBetween,
 } from '../../lib/walk';
+import { t } from '../../i18n/index.js';
 
 // The companion for an actual walk. Google Maps gets you down the street; this
 // says what you're standing in front of, and keeps your place in the route.
@@ -97,7 +98,7 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
   useEffect(() => {
     if (complete) return undefined;
     if (!navigator.geolocation) {
-      setGeoError('Tu navegador no comparte la ubicación. Marca las paradas a mano.');
+      setGeoError(t('Tu navegador no comparte la ubicación. Marca las paradas a mano.'));
       return undefined;
     }
 
@@ -123,7 +124,7 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
       if (watchId !== null) return;
       watchId = navigator.geolocation.watchPosition(
         onFix,
-        () => setGeoError('No podemos seguir tu posición. Marca las paradas a mano.'),
+        () => setGeoError(t('No podemos seguir tu posición. Marca las paradas a mano.')),
         { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
       );
     };
@@ -144,8 +145,8 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
 
   useEffect(() => {
     if (!justArrived) return undefined;
-    const t = setTimeout(() => setJustArrived(null), 4000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setJustArrived(null), 4000);
+    return () => clearTimeout(timer);
   }, [justArrived]);
 
   const finishedRef = useRef(false);
@@ -183,26 +184,26 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
     // the different measurement it is.
     const walked = routeDistance != null ? formatMeters(routeDistance) : null;
     return (
-      <div className="xp-walk" role="dialog" aria-modal="true" aria-label="Paseo completado">
+      <div className="xp-walk" role="dialog" aria-modal="true" aria-label={t('Paseo completado')}>
         <div className="xp-walk-done">
-          <p className="xp-walk-done-kicker">Paseo completado</p>
+          <p className="xp-walk-done-kicker">{t('Paseo completado')}</p>
           <h2>
-            {progress.visited.size} de {total} paradas
-            {city ? <><br />en {city}</> : null}
+            {t('{n} de {total} paradas', { n: progress.visited.size, total })}
+            {city ? <><br />{t('en {city}', { city })}</> : null}
           </h2>
           <p className="xp-walk-done-note">
-            {walked && <>Ruta de {walked} a pie</>}
+            {walked && <>{t('Ruta de {walked} a pie', { walked })}</>}
             {progress.skipped.size > 0 && (
               /* Non-breaking space: "· 1" and "saltada" were splitting across
                  lines, leaving a stray number at the end of a line. */
-              <>{walked ? ' · ' : ''}{progress.skipped.size}{' '}saltada{progress.skipped.size === 1 ? '' : 's'}</>
+              <>{walked ? ' · ' : ''}{progress.skipped.size}{' '}{progress.skipped.size === 1 ? t('saltada') : t('saltadas')}</>
             )}
             {(walked || progress.skipped.size > 0) && '. '}
-            La ruta se queda guardada en tu dispositivo.
+            {t('La ruta se queda guardada en tu dispositivo.')}
           </p>
           <div className="xp-walk-done-actions">
-            <button type="button" className="xp-cta" onClick={handleClose}>Volver a la ruta</button>
-            <button type="button" className="xp-ghost-btn" onClick={restart}>Repetir el paseo</button>
+            <button type="button" className="xp-cta" onClick={handleClose}>{t('Volver a la ruta')}</button>
+            <button type="button" className="xp-ghost-btn" onClick={restart}>{t('Repetir el paseo')}</button>
           </div>
         </div>
       </div>
@@ -216,23 +217,25 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
   // silently is the worst outcome, so every state below explains itself.
   let status;
   if (geoError) status = geoError;
-  else if (!signal) status = 'Buscando tu posición…';
-  else if (signal.reason === 'accuracy') status = `Señal imprecisa (±${Math.round(signal.accuracy)} m) · marca la parada a mano`;
-  else if (signal.reason === 'near') status = 'Ya casi · confirmando que has llegado';
+  else if (!signal) status = t('Buscando tu posición…');
+  else if (signal.reason === 'accuracy') status = t('Señal imprecisa (±{m} m) · marca la parada a mano', { m: Math.round(signal.accuracy) });
+  else if (signal.reason === 'near') status = t('Ya casi · confirmando que has llegado');
   else {
     // "unos 1 min" read wrong; one minute is just one minute.
     const mins = walkingMinutes(signal.distance);
-    status = `A ${distanceLabel} · ${mins === 1 ? '1 min' : `unos ${mins} min`} andando`;
+    status = mins === 1
+      ? t('A {distance} · 1 min andando', { distance: distanceLabel })
+      : t('A {distance} · unos {mins} min andando', { distance: distanceLabel, mins });
   }
 
   return (
-    <div className="xp-walk" role="dialog" aria-modal="true" aria-label="Paseo en curso">
+    <div className="xp-walk" role="dialog" aria-modal="true" aria-label={t('Paseo en curso')}>
       <div className="xp-walk-top">
-        <button type="button" className="xp-top-btn" onClick={handleClose} aria-label="Salir del paseo">
+        <button type="button" className="xp-top-btn" onClick={handleClose} aria-label={t('Salir del paseo')}>
           <BackIcon />
         </button>
         <div className="xp-walk-progress">
-          <span className="xp-walk-count">Parada {index + 1} de {total}</span>
+          <span className="xp-walk-count">{t('Parada {n} de {total}', { n: index + 1, total })}</span>
           {/* A rule that fills, not a bar inside a box: same language as the rest
               of the app, which has been losing its rounded containers. */}
           <span className="xp-walk-bar" aria-hidden="true">
@@ -244,7 +247,7 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
       {/* Announced, not merely shown: the walker is looking at the street, and a
           screen reader user gets nothing from a banner that fades on its own. */}
       <p className="xp-walk-live" role="status" aria-live="polite">
-        {justArrived ? `Has llegado a ${justArrived}` : ''}
+        {justArrived ? t('Has llegado a {name}', { name: justArrived }) : ''}
       </p>
 
       <div className="xp-walk-card">
@@ -267,14 +270,14 @@ export default function WalkMode({ places, city, origin, routeDistance = null, o
           rel="noopener noreferrer"
           onClick={() => track('gmaps_leg_opened', { city, index: index + 1 })}
         >
-          Llévame a esta parada
+          {t('Llévame a esta parada')}
         </a>
         <div className="xp-walk-secondary">
           <button type="button" className="xp-ghost-btn" onClick={() => advance('manual')}>
-            Ya estoy aquí
+            {t('Ya estoy aquí')}
           </button>
           <button type="button" className="xp-ghost-btn" onClick={() => advance('skip')}>
-            Saltar
+            {t('Saltar')}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { t } from '../i18n/index.js';
 
 // Built routes live in localStorage so the app keeps them for EVERYONE, with no
 // sign-up — same promise as SavedContext favourites.
@@ -58,7 +59,7 @@ export function RoutesProvider({ children }) {
     if (!trip || !Array.isArray(trip.places) || trip.places.length < 2) return null;
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      city: trip.city || 'la zona',
+      city: trip.city || t('la zona'),
       country: trip.country || '',
       origin_lat: trip.origin_lat,
       origin_lng: trip.origin_lng,

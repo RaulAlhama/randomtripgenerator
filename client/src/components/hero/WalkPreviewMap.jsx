@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { getRoute } from '../../services/api';
 import { spotIcon, usePinSpread, ROUTE_LINE } from '../explore/routePins';
 import { OSM_TILE_PROPS } from '../explore/osmTiles';
+import { t } from '../../i18n/index.js';
 
 // The 2-hour page's route at a glance: its numbered stops and the streets
 // between them, above the list that describes them. A preview, not a map to
@@ -109,13 +110,13 @@ export default function WalkPreviewMap({ stops, cityName, onOpen }) {
       {/* Under the map, not floating on it: in a corner it covered whichever
           stop happened to fall there (Palma's 7, San Sebastián's on a phone). */}
       <button type="button" className="city-walk-map-open" onClick={onOpen}>
-        Abrir la ruta en el mapa
+        {t('Abrir la ruta en el mapa')}
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
       </button>
       <figcaption className="sr-only">
-        Mapa del recorrido por {cityName}: {stops.map((s, i) => `${i + 1}. ${s.name}`).join(', ')}.
+        {t('Mapa del recorrido por {city}: {stops}.', { city: cityName, stops: stops.map((s, i) => `${i + 1}. ${s.name}`).join(', ') })}
       </figcaption>
     </figure>
   );
