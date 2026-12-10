@@ -168,7 +168,9 @@ the same page in the other language (`otherLanguageHref`).
 2. Server reverse-geocodes via **Nominatim** (OpenStreetMap) → city name
 3. Server gets the candidate places from `getSightPOIs`: **Google's nearby search first**
    (`getGooglePOIs`, `type=tourist_attraction`, ranked by prominence), Overpass when there is
-   no key, the daily budget is spent, or Google finds fewer than 5 sights even 2.5× wider.
+   no key, the daily budget is spent, or Google finds fewer than 5 sights even 2.5× wider
+   (it widens below 10: a short list puts every oddity Google files as an attraction on the
+   deck — Bilbao's had a Christmas tree and a "Stranger Things" sewer grate).
    Since 2026-12-10, when every public Overpass instance on the list failed at once and the
    app answered 503 for every uncached area. `googleResultsToPOIs` drops tour sellers and
    shows (they file themselves as attractions), places under 50 reviews, closed ones,

@@ -30,6 +30,10 @@ test('tour sellers, closed places, addresses and unreviewed spots are dropped', 
     result('Hospital Los Venerables', 2287, [], { business_status: 'CLOSED_TEMPORARILY' }),
     result('Hotel Inglaterra', 3000, ['lodging']),
     result('Σιντριβάνι Farola', 413),
+    result('(Église Saint-Nizier) location Rue de brest', 300),
+    result('Candlelight Concerts', 900),
+    result('Árbol de navidad', 400),
+    result('Alcantarilla Stranger Things junto a Plaza Jado', 700),
     result('Fountain of Moses', 578),
   ]);
   assert.deepStrictEqual(pois.map((p) => p.name), [

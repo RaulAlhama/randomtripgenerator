@@ -1422,11 +1422,19 @@ async function getOverpassPOIs(lat, lng, radiusMeters, { overpass: overpassOpts 
 const GOOGLE_SIGHT_MIN_REVIEWS = 50;
 // Below this many usable sights, try Overpass too and keep whichever has more.
 const GOOGLE_SIGHTS_ENOUGH = 5;
+// Below this many, look wider first. A short list puts every oddity Google
+// files as an attraction on the deck; a longer one lets the known sights,
+// which rank higher (poiNotability), push them out. Bilbao's 444 m answer had
+// 7, two of them a Christmas tree and a sewer grate.
+const GOOGLE_SIGHTS_WIDEN_BELOW = 10;
 // Tour sellers file themselves as tourist attractions ("Greenline Tours",
 // "Hop on hop off Rome"). They are not places to walk to.
 // Shows file themselves the same way ("Noches flamencas la Quimera"); like a
 // theatre, they are only worth it on the night, which the deck can't know.
-const TOUR_SELLER_RE = /\btours?\b|hop[\s-]?on|sightseeing bus|bus tur|tren tur[ií]stico|tourist train|petit train|\btablao\b|noches flamencas|flamenco show|ballet flamenco/i;
+// And so do concerts and seasonal or joke listings, all seen in production on
+// 2026-12-10: "Candlelight Concerts" in Lyon, Bilbao's "Árbol de navidad" and
+// "Alcantarilla Stranger Things junto a Plaza Jado".
+const TOUR_SELLER_RE = /\btours?\b|hop[\s-]?on|sightseeing bus|bus tur|tren tur[ií]stico|tourist train|petit train|\btablao\b|noches flamencas|flamenco show|ballet flamenco|candlelight|\bconcerts?\b|escape room|[áa]rbol de navidad|christmas tree|sapin de no[eë]l|stranger things/i;
 // A business type rules a result out unless it is also plainly a sight: Sevilla's
 // flamenco museum is museum + store, and it is a museum.
 const GOOGLE_SIGHT_TYPES = new Set(['museum', 'art_gallery', 'church', 'place_of_worship', 'park', 'city_hall']);
@@ -1499,6 +1507,9 @@ function googleResultsToPOIs(results) {
     // A name mixing Latin and another script is a visitor's label, not the
     // place's ("Σιντριβάνι Farola" by Sevilla's Cathedral, "Toledo emo人小聚点").
     .filter((r) => !(/[a-z]/i.test(r.name) && MIXED_SCRIPT_RE.test(r.name)))
+    // A name that opens with a bracket is a visitor's note too: Lyon's
+    // "(Église Saint-Nizier) location Rue de brest", beside the real church.
+    .filter((r) => !/^\s*[([]/.test(r.name))
     .filter((r) => Number.isFinite(r.geometry?.location?.lat) && Number.isFinite(r.geometry?.location?.lng))
     // Most reviewed first, so of two listings of one place the better known stays.
     .sort((a, b) => reviewWeight(b) - reviewWeight(a));
@@ -1562,7 +1573,7 @@ async function getSightPOIs(lat, lng, radiusMeters, { useGoogle = false, lang = 
       google = await getGooglePOIs(lat, lng, radiusMeters, lang);
       // Too few this close: look a little wider before paying Overpass's 20s.
       // The deck is curated by the user, so a farther sight costs nothing.
-      if (google.length < GOOGLE_SIGHTS_ENOUGH && radiusMeters < 1500) {
+      if (google.length < GOOGLE_SIGHTS_WIDEN_BELOW && radiusMeters < 1500) {
         const wider = await getGooglePOIs(lat, lng, Math.round(radiusMeters * 2.5), lang);
         if (wider.length > google.length) google = wider;
       }
