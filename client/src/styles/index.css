@@ -415,8 +415,6 @@ main {
 
 .header-menu-divider { height: 1px; background: var(--border); margin: 0.35rem 0.4rem; }
 
-.header-menu-auth { padding: 0.45rem 0.4rem 0.2rem; }
-
 /* The link to the other language, beside the theme toggle on desktop. */
 .lang-link {
   font-size: 0.82rem;
@@ -426,29 +424,6 @@ main {
   transition: var(--transition);
 }
 .lang-link:hover { color: var(--text); }
-
-.auth-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.78rem;
-  color: var(--primary);
-  padding: 0.4rem 0.9rem;
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-soft-hover);
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.auth-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-  animation: pulse-dot 1.8s ease-in-out infinite;
-}
 
 /* ========== HERO ========== */
 .hero {
@@ -480,10 +455,6 @@ main {
 
 [data-theme="dark"] .hero-decor { opacity: 0.15; }
 
-@keyframes pulse-dot {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.6); opacity: 0.5; }
-}
 
 .hero h1 {
   font-family: var(--font-display);

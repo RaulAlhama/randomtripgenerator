@@ -31,7 +31,6 @@ export default {
   'La Alhambra': 'The Alhambra',
   'Catedral de Toledo': 'Toledo Cathedral',
   'Mezquita-Catedral': 'Mosque-Cathedral',
-  'Ciudad de las Artes': 'City of Arts',
   'Centro histórico': 'Old town',
   'Ejemplo': 'Example',
   '{city} · a pie': '{city} · on foot',

@@ -12,13 +12,15 @@ const photo = (id, w, h) =>
 // plausible-looking numbers here would make a decorative card indistinguishable
 // from a real result. The card is labelled "Ejemplo" for the same reason.
 const SHOWCASE = [
-  { city: 'Madrid', name: 'Plaza Mayor', cat: t('Monumento'), photo: '1539037116277-4db20889f2d4' },
+  // The photo is the Metrópolis building at the top of Gran Vía, not Plaza Mayor.
+  { city: 'Madrid', name: 'Gran Vía', cat: t('Clásico'), photo: '1539037116277-4db20889f2d4' },
   { city: t('Sevilla'), name: 'La Giralda', cat: t('Monumento'), photo: '1534106659956-d02ca15d30fb' },
   { city: 'Granada', name: t('La Alhambra'), cat: t('Histórico'), photo: '1620677368158-32b1293fac36' },
   { city: 'Barcelona', name: 'Sagrada Família', cat: t('Monumento'), photo: '1583422409516-2895a77efded' },
   { city: 'Toledo', name: t('Catedral de Toledo'), cat: t('Histórico'), photo: '1670691377549-155175463898' },
   { city: 'Córdoba', name: t('Mezquita-Catedral'), cat: t('Histórico'), photo: '1632904080322-e71e16a5987f' },
-  { city: 'Valencia', name: t('Ciudad de las Artes'), cat: 'Cultural', photo: '1529437971227-3344caa48ce2' },
+  // The photo is the old town's rooftops and Santa Catalina's tower.
+  { city: 'Valencia', name: t('Centro histórico'), cat: t('Clásico'), photo: '1529437971227-3344caa48ce2' },
   { city: 'Málaga', name: t('Centro histórico'), cat: t('Clásico'), photo: '1512753360435-329c4535a9a7' },
 ];
 

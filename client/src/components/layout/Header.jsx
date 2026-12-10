@@ -32,13 +32,6 @@ export default function Header() {
     };
   }, [menuOpen]);
 
-  const noSignupBadge = (
-    <span className="auth-badge">
-      <span className="auth-badge-dot" aria-hidden="true" />
-      {t('Sin registro')}
-    </span>
-  );
-
   return (
     <header className="header">
       <Logo />
@@ -47,13 +40,12 @@ export default function Header() {
         <a href="#inspiracion">{t('Inspiración')}</a>
       </nav>
 
-      {/* Desktop: inline language link + theme toggle + badge */}
+      {/* Desktop: inline language link + theme toggle */}
       <div className="header-actions">
         <a className="lang-link" href={otherLanguageHref()} hrefLang={OTHER_LANG} lang={OTHER_LANG}>
           {OTHER_LANG_LABEL}
         </a>
         <ThemeToggle />
-        {noSignupBadge}
       </div>
 
       {/* Mobile: single button that opens a config panel */}
@@ -97,7 +89,6 @@ export default function Header() {
               )}
               {isDark ? t('Modo claro') : t('Modo oscuro')}
             </button>
-            <div className="header-menu-auth">{noSignupBadge}</div>
           </div>
         )}
       </div>
