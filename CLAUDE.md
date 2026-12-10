@@ -25,13 +25,13 @@ Required in `.env`:
 Optional:
 - `LLM_API_KEY`, `LLM_API_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODELS` — any OpenAI-compatible chat-completions provider, used only to write place descriptions for POIs not covered by Wikipedia. Recommended: Google Gemini free tier (`LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`). **Pin the model; do not use a `-latest` alias.** Gemini's free-tier quota is *per model* and the alias moves: `gemini-flash-latest` rolled onto `gemini-3.6-flash`, whose free tier is **20 requests a day**, so descriptions silently degraded to templates after twenty decks. Flash-Lite is the high-volume tier — `gemini-3.5-flash-lite` verified working 2026-08. The 2.5 family is listed by the models endpoint but answers "no longer available to new users". `LLM_FALLBACK_MODELS` (comma-separated) is tried in order on quota/rate-limit/retired-model errors, then legacy `NEBIUS_API_KEY` / `NEBIUS_API_BASE_URL` last — see `llmCandidates()`. Descriptions resolve in tiers: cache → Wikipedia extract → LLM → varied per-type templates, so **without any LLM key the app still works** (templates only).
 - `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE` — enables Auth0 login (app works without these)
-- `GOOGLE_PLACES_API_KEY` — enables Google photos/ratings/hours on POIs, the Restaurantes tab, and Google-quality city autocomplete (typo-tolerant, alt names); without it those degrade to Wikipedia images / 503 / Photon autocomplete
+- `GOOGLE_PLACES_API_KEY` — the trip's places (nearby search, since 2026-12), Google photos/ratings/hours on POIs, the Restaurantes tab, and Google-quality city autocomplete (typo-tolerant, alt names); without it those degrade to Overpass places / Wikipedia images / 503 / Photon autocomplete
 - `GOOGLE_PLACES_DAILY_BUDGET_USD` — daily in-memory spend cap for Google Places (default `6`)
 - `ORS_API_KEY` — OpenRouteService key (free tier: 2000 directions/day); makes it the primary router for `/api/route`. Without it, routing falls back to community OSRM demo servers (no SLA)
 - `OVERPASS_ENDPOINTS` — comma-separated Overpass instances in order of preference. Default:
-  the main instance plus `overpass.openstreetmap.fr` as the hedge (measured 0.9–1.7s on the
-  real POI query vs 2.8–8s and frequent 429s on the main one, which allows only 2 concurrent
-  slots per IP — and Render's egress IP is shared)
+  the main instance plus VK's (`maps.mail.ru`). `overpass.openstreetmap.fr` was the hedge until
+  2026-12, when it went whitelist-only (403); kumi.systems / private.coffee answer with their
+  database missing. Overpass is now the fallback behind Google, not the main source
 - `CORS_ALLOWED_ORIGINS` — comma-separated allowed origins; unset means production + localhost
 - `API_SPEND_SCOPE` — which `api_spend` row this process owns. **Set it to `local` when
   running locally**: the local `.env` points at the production database, so without it a dev
@@ -166,7 +166,18 @@ the same page in the other language (`otherLanguageHref`).
 ### Request flow for trip generation
 1. Frontend sends `GET /api/generate-trip?lat=&lng=&theme=&transport=&radius=`
 2. Server reverse-geocodes via **Nominatim** (OpenStreetMap) → city name
-3. Server fetches real POIs via **Overpass API** (OpenStreetMap) through `overpassQuery`,
+3. Server gets the candidate places from `getSightPOIs`: **Google's nearby search first**
+   (`getGooglePOIs`, `type=tourist_attraction`, ranked by prominence), Overpass when there is
+   no key, the daily budget is spent, or Google finds fewer than 5 sights even 2.5× wider.
+   Since 2026-12-10, when every public Overpass instance on the list failed at once and the
+   app answered 503 for every uncached area. `googleResultsToPOIs` drops tour sellers and
+   shows (they file themselves as attractions), places under 50 reviews, closed ones,
+   street addresses, mixed-script visitor labels, and second listings within 30 m. Google
+   POIs carry their `place_id`, so `fetchPOIGoogleData` skips its text search for them, and
+   rank in the deck by log10 of their review count (`poiNotability`). **Google's terms forbid
+   storing them**: memory cache only (6h), never `poi_cache`. The deck keeps its
+   best-scored cards, not the ones nearest the pin (that is how Sevilla lost its Cathedral).
+   The Overpass path, as before, goes through `overpassQuery`,
    a hedged request across several instances (`OVERPASS_ENDPOINTS`): it fires the first and,
    if that hasn't answered in 2.5s, starts the next one alongside it and takes whichever
    replies. Two rules this code exists to enforce: `[timeout:N]` inside the query must stay
@@ -188,7 +199,7 @@ the same page in the other language (`otherLanguageHref`).
    `spanishWikipediaTitle` follows the article's `es` langlink, and with none the stop falls
    through to the LLM instead of showing another language
 5. POIs sorted by nearest-neighbor algorithm, trimmed to fit max distance
-6. Response includes `poiSource: 'overpass' | 'llm'` flag
+6. Response includes `poiSource: 'google' | 'overpass' | 'llm'` flag
 7. Frontend calculates route via `GET /api/route` → **OpenRouteService** (fallback: OSRM demos)
 8. Frontend fetches weather via **Open-Meteo** API (free, no key)
 9. Frontend renders on **Leaflet** map (react-leaflet). Tiles come from OpenStreetMap's own
@@ -210,7 +221,7 @@ the same page in the other language (`otherLanguageHref`).
 - The client has no sign-in at all: two saved routes from two accounts in eight months, and a
   login button that contradicted "sin registro". `AuthContext`, `services/trips.js`, the
   server sync in `SavedRoutes`/`TripContext` and `@auth0/auth0-spa-js` were deleted; routes
-  live only in localStorage (`RoutesContext`). The header shows a "Sin registro" badge
+  live only in localStorage (`RoutesContext`). The header's "Sin registro" badge was removed too (2026-12-10, user's call)
 - Backend unchanged and now unused by the client: `express-oauth2-jwt-bearer` still guards
   `/api/trips`, `GET /api/auth-config` still answers, and the `trips` table keeps the two
   old rows (the privacy text says they stay until their owner asks)

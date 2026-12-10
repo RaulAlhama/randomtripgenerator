@@ -6,9 +6,9 @@ import { PrivacyDocEn, TermsDocEn } from './LegalDocsEn';
 // in the Privacy/Terms modals, and a review notice is shown while they're unset.
 const LEGAL_OWNER = 'Raúl García Alcaraz';
 const LEGAL_EMAIL = 'raulgar3600@gmail.com';
-const LEGAL_UPDATED = '14 de noviembre de 2026';
+const LEGAL_UPDATED = '10 de diciembre de 2026';
 // The same date as LEGAL_UPDATED, for the English documents: change both together.
-const LEGAL_UPDATED_EN = 'November 14, 2026';
+const LEGAL_UPDATED_EN = 'December 10, 2026';
 const LEGAL_NEEDS_REVIEW = LEGAL_OWNER.startsWith('[') || LEGAL_EMAIL.startsWith('[');
 
 function LegalModal({ title, onClose, children }) {
@@ -149,7 +149,7 @@ export function PrivacyDoc() {
       <p>Para funcionar, la aplicación consulta servicios externos, cada uno con su propia política:</p>
       <ul>
         <li><strong>OpenStreetMap</strong> (Overpass y Nominatim) y <strong>Wikipedia/Wikimedia</strong>: lugares, mapas e imágenes.</li>
-        <li><strong>Google Maps Platform</strong> (Places): fotos, valoraciones, horarios y búsqueda de ciudades.</li>
+        <li><strong>Google Maps Platform</strong> (Places): lugares, fotos, valoraciones, horarios y búsqueda de ciudades.</li>
         <li><strong>OpenRouteService</strong> u <strong>OSRM</strong>: cálculo del trazado a pie.</li>
         <li><strong>Open-Meteo</strong>: meteorología del destino.</li>
         <li><strong>Un proveedor de IA</strong> (actualmente Google Gemini): redacta la descripción de los lugares que no tienen artículo en Wikipedia. Solo recibe el nombre público del lugar y la ciudad; nunca datos tuyos.</li>
@@ -229,9 +229,10 @@ export function TermsDoc() {
 
       <h3>Atribución y propiedad intelectual</h3>
       <p>
-        Los datos de lugares provienen de OpenStreetMap, disponibles bajo la licencia ODbL, y los
-        textos e imágenes de Wikipedia y Wikimedia Commons bajo sus respectivas licencias. Las fotos,
-        valoraciones y horarios provienen de Google Maps Platform y están sujetos a sus términos. La
+        Los datos de lugares provienen de Google Maps Platform y de OpenStreetMap (este último bajo
+        la licencia ODbL), y los textos e imágenes de Wikipedia y Wikimedia Commons bajo sus
+        respectivas licencias. Los lugares, fotos, valoraciones y horarios de Google Maps Platform
+        están sujetos a sus términos. La
         meteorología procede de Open-Meteo (licencia CC BY 4.0), el trazado de las rutas de
         OpenRouteService y las fotos de ciudades de Unsplash. El nombre, el diseño y el código de
         RandomTrip pertenecen a su titular.

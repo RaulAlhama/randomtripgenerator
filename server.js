@@ -823,47 +823,59 @@ async function fetchPOIGoogleData(place, city, lang = 'es') {
   if (cached !== null) return cached === '__none__' ? null : cached;
 
   try {
-    const query = encodeURIComponent(`${place.name} ${city || ''}`);
-    // Anchor the text search to the POI's coordinates — without the bias,
-    // "name + city" happily matches a same-named place anywhere in town.
-    const hasCoords = Number.isFinite(place.lat) && Number.isFinite(place.lng);
-    const bias = hasCoords ? `&location=${place.lat},${place.lng}&radius=2000` : '';
-    const searchUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${query}${bias}&language=es&key=${apiKey}`;
-    const search = await fetchExternal(searchUrl);
-    const top = search?.results?.[0];
-    if (!top || !top.place_id) {
-      cacheSet(cacheKey, '__none__');
-      return null;
-    }
+    let top;
+    if (place.googlePlaceId) {
+      // The place came from Google's own nearby search (getGooglePOIs): it IS
+      // the match, so there is nothing to search for or verify.
+      top = {
+        place_id: place.googlePlaceId,
+        rating: place.googleRating,
+        user_ratings_total: place.userRatingsTotal,
+        photos: place.googlePhotoRef ? [{ photo_reference: place.googlePhotoRef }] : [],
+      };
+    } else {
+      const query = encodeURIComponent(`${place.name} ${city || ''}`);
+      // Anchor the text search to the POI's coordinates — without the bias,
+      // "name + city" happily matches a same-named place anywhere in town.
+      const hasCoords = Number.isFinite(place.lat) && Number.isFinite(place.lng);
+      const bias = hasCoords ? `&location=${place.lat},${place.lng}&radius=2000` : '';
+      const searchUrl = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${query}${bias}&language=es&key=${apiKey}`;
+      const search = await fetchExternal(searchUrl);
+      top = search?.results?.[0];
+      if (!top || !top.place_id) {
+        cacheSet(cacheKey, '__none__');
+        return null;
+      }
 
-    // The bias is only a preference for Google, so verify the match is
-    // actually near the POI. Searching the Carlos III statue at Puerta del
-    // Sol returned Universidad Carlos III (13 km away) — and then the deck
-    // wore the university's photo and rating on the statue's card.
-    const gLoc = top.geometry?.location;
-    if (hasCoords && gLoc && Number.isFinite(gLoc.lat) && Number.isFinite(gLoc.lng)
-        && haversineMeters(place.lat, place.lng, gLoc.lat, gLoc.lng) > GOOGLE_MATCH_MAX_METERS) {
-      cacheSet(cacheKey, '__none__');
-      return null;
-    }
+      // The bias is only a preference for Google, so verify the match is
+      // actually near the POI. Searching the Carlos III statue at Puerta del
+      // Sol returned Universidad Carlos III (13 km away) — and then the deck
+      // wore the university's photo and rating on the statue's card.
+      const gLoc = top.geometry?.location;
+      if (hasCoords && gLoc && Number.isFinite(gLoc.lat) && Number.isFinite(gLoc.lng)
+          && haversineMeters(place.lat, place.lng, gLoc.lat, gLoc.lng) > GOOGLE_MATCH_MAX_METERS) {
+        cacheSet(cacheKey, '__none__');
+        return null;
+      }
 
-    // Distance alone isn't enough. Inside a town everything is within 2km, so a
-    // fuzzy match on a name Google doesn't have sails through: "Jardín de los
-    // Patos" came back as "Jardín Del Dragón", and the card showed that park's
-    // photo and its rating. Wrong data presented confidently is worse than none.
-    if (!googleNameMatchesPOI(place.name, top.name)) {
-      console.log(`[Google] Descartado "${top.name}" para "${place.name}": el nombre no coincide`);
-      cacheSet(cacheKey, '__none__');
-      return null;
-    }
+      // Distance alone isn't enough. Inside a town everything is within 2km, so a
+      // fuzzy match on a name Google doesn't have sails through: "Jardín de los
+      // Patos" came back as "Jardín Del Dragón", and the card showed that park's
+      // photo and its rating. Wrong data presented confidently is worse than none.
+      if (!googleNameMatchesPOI(place.name, top.name)) {
+        console.log(`[Google] Descartado "${top.name}" para "${place.name}": el nombre no coincide`);
+        cacheSet(cacheKey, '__none__');
+        return null;
+      }
 
-    // Reject mismatches: if the top result is a shop/restaurant/hospital/etc.,
-    // it's a different business that merely shares the name. Its photo, rating
-    // and phone all belong to that business, not the sight — drop the whole
-    // match so the deck falls back to the title-validated Wikipedia image.
-    if ((top.types || []).some((t) => NON_SIGHT_PHOTO_TYPES.has(t))) {
-      cacheSet(cacheKey, '__none__');
-      return null;
+      // Reject mismatches: if the top result is a shop/restaurant/hospital/etc.,
+      // it's a different business that merely shares the name. Its photo, rating
+      // and phone all belong to that business, not the sight — drop the whole
+      // match so the deck falls back to the title-validated Wikipedia image.
+      if ((top.types || []).some((t) => NON_SIGHT_PHOTO_TYPES.has(t))) {
+        cacheSet(cacheKey, '__none__');
+        return null;
+      }
     }
 
     const result = {
@@ -1001,10 +1013,14 @@ const OVERPASS_TYPE_MAP = {
 // Barcelona / Sevilla / Zamora in 0.9-1.7s with element counts identical to the
 // main instance, while the main one ranged 2.8-8s and 429s.
 // Note: overpass.kumi.systems and overpass.private.coffee resolve to the same
-// host (193.219.97.30), so listing both would buy no independence — only kumi
-// is here, as a third opinion.
+// host (193.219.97.30), so listing both would buy no independence.
+// 2026-12-10: the French instance now answers 403 "only available to
+// white-listed usages" and kumi/private.coffee answer with their database
+// missing, so both left the default list. VK's instance (maps.mail.ru) was the
+// only one answering, at 8-27s. Overpass is the fallback behind Google now
+// (getSightPOIs), not the main source.
 const OVERPASS_ENDPOINTS = (process.env.OVERPASS_ENDPOINTS ||
-  'https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter,https://overpass.kumi.systems/api/interpreter'
+  'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ).split(',').map((s) => s.trim()).filter(Boolean);
 
 // Overpass's own budget for a query, in seconds, declared inside the query as
@@ -1387,6 +1403,183 @@ async function getOverpassPOIs(lat, lng, radiusMeters, { overpass: overpassOpts 
   }
 }
 
+// ========== SIGHTS FROM GOOGLE ==========
+// Since 2026-12 the app's places come from Google first, Overpass second. On
+// 2026-12-10 every public Overpass instance on our list was unusable at once:
+// the main one "at capacity" or answering in 25-35s, the French one closed to
+// anyone not on its whitelist, kumi.systems with its database missing. Route
+// generation answered 503 for every area not already cached (Rome, Toledo,
+// Bilbao, Lyon). Google's nearby search answers in under a second, and it ranks
+// by prominence: around Sevilla's centre Overpass gave seven parish churches and
+// no Cathedral, Alcázar or Plaza de España; Google opens with the Giralda and the
+// Alcázar. Overpass stays as the fallback (no key, budget spent, too few results).
+//
+// Google's terms forbid storing Places content, so these are cached in memory
+// only (6h), never in poi_cache.
+
+// A sight with fewer reviews than this is usually noise: a plaque, a street
+// address someone tagged as an attraction, a one-man walking tour.
+const GOOGLE_SIGHT_MIN_REVIEWS = 50;
+// Below this many usable sights, try Overpass too and keep whichever has more.
+const GOOGLE_SIGHTS_ENOUGH = 5;
+// Tour sellers file themselves as tourist attractions ("Greenline Tours",
+// "Hop on hop off Rome"). They are not places to walk to.
+// Shows file themselves the same way ("Noches flamencas la Quimera"); like a
+// theatre, they are only worth it on the night, which the deck can't know.
+const TOUR_SELLER_RE = /\btours?\b|hop[\s-]?on|sightseeing bus|bus tur|tren tur[ií]stico|tourist train|petit train|\btablao\b|noches flamencas|flamenco show|ballet flamenco/i;
+// A business type rules a result out unless it is also plainly a sight: Sevilla's
+// flamenco museum is museum + store, and it is a museum.
+const GOOGLE_SIGHT_TYPES = new Set(['museum', 'art_gallery', 'church', 'place_of_worship', 'park', 'city_hall']);
+function isGoogleSight(types = []) {
+  if (types.includes('travel_agency')) return false;
+  return types.some((x) => GOOGLE_SIGHT_TYPES.has(x)) || !types.some((x) => NON_SIGHT_PHOTO_TYPES.has(x));
+}
+
+// Google's types to ours. rawType feeds THEME_TYPE_SCORES; type is what the
+// card shows. Plazas and palaces have no Google type of their own, so the name
+// decides, in the languages of the cities we cover.
+function googleSightTypes(result) {
+  const types = result.types || [];
+  const name = result.name || '';
+  if (types.some((x) => ['church', 'place_of_worship', 'mosque', 'synagogue', 'hindu_temple'].includes(x))) {
+    return { rawType: 'church', type: 'church' };
+  }
+  if (types.includes('museum') || types.includes('art_gallery')) return { rawType: 'museum', type: 'museum' };
+  if (types.includes('park')) {
+    return /jard[ií]n|garden|giardin|jardim|garten/i.test(name)
+      ? { rawType: 'garden', type: 'garden' }
+      : { rawType: 'park', type: 'park' };
+  }
+  if (types.includes('city_hall')) return { rawType: 'townhall', type: 'townhall' };
+  if (/^(plaza|pla[cç]a|piazza|place|platz|square|praça|pra[çc]a|n[aá]m[eě]st[ií])\b/i.test(name)) {
+    return { rawType: 'attraction', type: 'plaza' };
+  }
+  if (/\b(mercado|market|mercato|march[eé]|markthalle)\b/i.test(name)) return { rawType: 'marketplace', type: 'market' };
+  if (/\b(alc[aá]zar|palacio|palazzo|pal[aá]cio|palace|palais|palast)\b/i.test(name)) return { rawType: 'castle', type: 'palace' };
+  if (/\b(castillo|castle|castello|castelo|ch[aâ]teau|burg|alcazaba)\b/i.test(name)) return { rawType: 'castle', type: 'castle' };
+  if (/\b(mirador|viewpoint|belvedere|miradouro)\b/i.test(name)) return { rawType: 'viewpoint', type: 'viewpoint' };
+  return { rawType: 'attraction', type: 'monument' };
+}
+
+// Google's names carry decorations: "Palacio del Quirinal | Roma", "Puerta de
+// Valmardón o Bab Al Mardum | Puerta del Cristo de la Luz", "Basilica of San
+// Pietro in Vincoli." (a second listing of the same basilica, with a full stop).
+function cleanGoogleName(name) {
+  return String(name).split(' | ')[0].replace(/[.\s]+$/, '').trim();
+}
+
+// Greek, Cyrillic, Arabic, Hebrew, Japanese kana, CJK and Hangul letters.
+const MIXED_SCRIPT_RE = /[Ͱ-ϿЀ-ӿ֐-׿؀-ۿ぀-ヿ一-鿿가-힯]/;
+
+// A result whose count Google left out ranks as a moderately known sight: what
+// it omits it for is mostly squares and streets, Plaza Mayor among them.
+const GOOGLE_UNRATED_AS_REVIEWS = 1000;
+function reviewWeight(result) {
+  return result.user_ratings_total ?? GOOGLE_UNRATED_AS_REVIEWS;
+}
+
+// Two listings this close are one place: a basilica listed twice, or the Moses
+// statue listed apart from San Pietro in Vincoli, which it stands inside.
+const GOOGLE_SAME_PLACE_M = 30;
+
+// Nearby-search results → our POI shape. Pure, so it is tested on its own.
+function googleResultsToPOIs(results) {
+  const kept = [];
+  const usable = (Array.isArray(results) ? results : [])
+    .filter((r) => r && r.name && r.place_id)
+    .filter((r) => !r.business_status || r.business_status === 'OPERATIONAL')
+    // Google sometimes leaves the count out altogether: Plaza Mayor came back
+    // without one in one answer and with 206,649 reviews in the next. Missing is
+    // not zero; only a street address ("Via Marsala 7.") is dropped then.
+    .filter((r) => (r.user_ratings_total === undefined
+      ? !/\d/.test(r.name)
+      : r.user_ratings_total >= GOOGLE_SIGHT_MIN_REVIEWS))
+    .filter((r) => isGoogleSight(r.types))
+    .filter((r) => !TOUR_SELLER_RE.test(r.name))
+    // A name mixing Latin and another script is a visitor's label, not the
+    // place's ("Σιντριβάνι Farola" by Sevilla's Cathedral, "Toledo emo人小聚点").
+    .filter((r) => !(/[a-z]/i.test(r.name) && MIXED_SCRIPT_RE.test(r.name)))
+    .filter((r) => Number.isFinite(r.geometry?.location?.lat) && Number.isFinite(r.geometry?.location?.lng))
+    // Most reviewed first, so of two listings of one place the better known stays.
+    .sort((a, b) => reviewWeight(b) - reviewWeight(a));
+  for (const r of usable) {
+    const name = cleanGoogleName(r.name);
+    const { lat, lng } = r.geometry.location;
+    const duplicate = kept.some((k) => k.name.toLowerCase() === name.toLowerCase()
+      || haversineMeters(k.lat, k.lng, lat, lng) < GOOGLE_SAME_PLACE_M);
+    if (name && !duplicate) kept.push({ r, name, lat, lng });
+  }
+  return kept
+    .map(({ r, name }) => ({
+      name,
+      ...googleSightTypes(r),
+      historicSite: false,
+      lat: r.geometry.location.lat,
+      lng: r.geometry.location.lng,
+      wikipedia: null,
+      wikidata: null,
+      heritage: null,
+      image: null,
+      // Carried so fetchPOIGoogleData can skip its text search for these.
+      googlePlaceId: r.place_id,
+      googleRating: typeof r.rating === 'number' ? r.rating : null,
+      userRatingsTotal: r.user_ratings_total ?? null,
+      // What poiNotability ranks by (see reviewWeight).
+      reviewWeight: reviewWeight(r),
+      googlePhotoRef: r.photos?.[0]?.photo_reference || null,
+    }));
+}
+
+async function getGooglePOIs(lat, lng, radiusMeters, lang = 'es') {
+  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  if (!apiKey) return [];
+  // Names come back in the reader's language ("Colosseum" / "Coliseo"), so the
+  // language is part of the key.
+  const cacheKey = `gpois:${lat.toFixed(3)},${lng.toFixed(3)},${Math.round(radiusMeters / 100) * 100}:${lang}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
+
+  // Never narrower than 400m: in a historic centre the famous sights are
+  // rarely within a few hundred metres of wherever the search pin landed.
+  const radius = Math.min(Math.max(radiusMeters, 400), 5000);
+  const url = `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${lat},${lng}&radius=${radius}&type=tourist_attraction&language=${lang === 'en' ? 'en' : 'es'}&key=${apiKey}`;
+  const data = await fetchExternal(url);
+  if (data?.status && data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
+    throw new Error(`nearby search ${data.status}`);
+  }
+  const pois = googleResultsToPOIs(data?.results);
+  console.log(`[Google] ${pois.length} sights within ${radius}m (of ${(data?.results || []).length} results)`);
+  cacheSet(cacheKey, pois, OSM_CACHE_TTL);
+  return pois;
+}
+
+// The trip's candidate places: Google when it can, Overpass otherwise. Throws
+// OverpassUnavailableError only when neither produced anything.
+async function getSightPOIs(lat, lng, radiusMeters, { useGoogle = false, lang = 'es' } = {}) {
+  let google = [];
+  if (useGoogle) {
+    try {
+      google = await getGooglePOIs(lat, lng, radiusMeters, lang);
+      // Too few this close: look a little wider before paying Overpass's 20s.
+      // The deck is curated by the user, so a farther sight costs nothing.
+      if (google.length < GOOGLE_SIGHTS_ENOUGH && radiusMeters < 1500) {
+        const wider = await getGooglePOIs(lat, lng, Math.round(radiusMeters * 2.5), lang);
+        if (wider.length > google.length) google = wider;
+      }
+    } catch (e) {
+      console.warn('[Google] Nearby search failed, falling back to Overpass:', e.message);
+    }
+    if (google.length >= GOOGLE_SIGHTS_ENOUGH) return { pois: google, source: 'google' };
+  }
+  try {
+    const osm = await getOverpassPOIs(lat, lng, radiusMeters);
+    return osm.length >= google.length ? { pois: osm, source: 'overpass' } : { pois: google, source: 'google' };
+  } catch (e) {
+    if (e instanceof OverpassUnavailableError && google.length) return { pois: google, source: 'google' };
+    throw e;
+  }
+}
+
 // Food venues from OpenStreetMap, for the pre-generated "ruta gastronómica"
 // SEO pages. Separate from getOverpassPOIs, which deliberately skips food
 // types (they belong to the Restaurants tab in the interactive app). OSM data
@@ -1470,8 +1663,12 @@ const THEME_TYPE_SCORES = {
 // exactly what separates "Monumento al Nazareno" from an obscure roadside node.
 // Small towns often have none of these tags, in which case every POI scores 0
 // and selection degrades gracefully to the previous random/theme behaviour.
+// Google's sights carry none of those tags, but they carry their review count:
+// log10 puts the Alcázar (105k reviews) at 5 and a 60-review chapel at 1.8, on
+// the same scale as a Wikipedia-linked OSM node.
 function poiNotability(p) {
-  return (p.wikidata ? 3 : 0) + (p.wikipedia ? 3 : 0) + (p.image ? 1 : 0);
+  const reviews = p.reviewWeight > 0 ? Math.log10(p.reviewWeight) : 0;
+  return (p.wikidata ? 3 : 0) + (p.wikipedia ? 3 : 0) + (p.image ? 1 : 0) + reviews;
 }
 
 // Select and rank POIs based on theme, biased toward notable (characteristic) places
@@ -2382,9 +2579,16 @@ async function buildRoute(city, lat, lng, country, theme, transport, realPOIs, m
     // Deck mode: drop the imageless cards, keep desiredCount. Guard against
     // pruning the deck into uselessness — if too few have images (a sparse
     // village), fall back to the full set rather than a 1-card deck.
+    // The trim keeps the best-scored cards, not the first ones: `places` is in
+    // walking order from the origin, so slicing it kept whichever sights sat
+    // nearest the search pin, and Sevilla's deck lost its Cathedral to parish
+    // churches. Walking order is kept for the survivors.
     if (deckMode) {
       const withImg = places.filter(p => p.imageUrl);
-      const finalPlaces = (withImg.length >= 3 ? withImg : places).slice(0, desiredCount);
+      const pool = withImg.length >= 3 ? withImg : places;
+      const scoreOf = new Map(places.map((p, i) => [p, sorted[i]?.score ?? 0]));
+      const keep = new Set([...pool].sort((a, b) => scoreOf.get(b) - scoreOf.get(a)).slice(0, desiredCount));
+      const finalPlaces = pool.filter(p => keep.has(p));
       console.log(`[Route] Deck: ${withImg.length}/${places.length} POIs with image, returning ${finalPlaces.length}`);
       return { places: finalPlaces, poiSource: 'overpass' };
     }
@@ -2781,11 +2985,11 @@ app.get('/api/generate-trip', async (req, res) => {
     const lang = apiLang(req);
 
     // Reserve daily Google Places budget. Running out must DEGRADE, not break:
-    // the places themselves come from Overpass and images from Wikipedia, both
-    // free, so a trip is still perfectly usable without Google's photos, ratings
-    // and hours. Refusing the request outright made the whole app unusable for
-    // the rest of the day over a self-imposed estimate — with Google having
-    // billed nothing.
+    // the places then come from Overpass and images from Wikipedia, both free,
+    // so a trip is still usable without Google's places, photos, ratings and
+    // hours. Refusing the request outright made the whole app unusable for the
+    // rest of the day over a self-imposed estimate — with Google having billed
+    // nothing.
     const useGoogle = Boolean(process.env.GOOGLE_PLACES_API_KEY)
       && await tryReserveBudgetChecked(COST_PER_TRIP_USD);
     if (process.env.GOOGLE_PLACES_API_KEY && !useGoogle) {
@@ -2815,11 +3019,15 @@ app.get('/api/generate-trip', async (req, res) => {
       : getCityFromCoords(latNum, lngNum, lang);
     let locationInfo;
     let realPOIs;
+    let sightSource;
     try {
-      [locationInfo, realPOIs] = await Promise.all([
+      let sights;
+      [locationInfo, sights] = await Promise.all([
         locationPromise,
-        getOverpassPOIs(latNum, lngNum, searchRadius)
+        getSightPOIs(latNum, lngNum, searchRadius, { useGoogle, lang })
       ]);
+      realPOIs = sights.pois;
+      sightSource = sights.source;
     } catch (error) {
       // The map of places is unreachable. Say so. The alternative — what this
       // used to do — was to fall through to the LLM route and present invented
@@ -2834,12 +3042,12 @@ app.get('/api/generate-trip', async (req, res) => {
       }
       throw error;
     }
-    console.log('[API] Location:', locationInfo.city, locationInfo.country, '| Real POIs:', realPOIs.length);
+    console.log('[API] Location:', locationInfo.city, locationInfo.country, '| Real POIs:', realPOIs.length, `(${sightSource})`);
 
     // fast=1: skip the slow LLM descriptions so the candidate deck appears in
     // seconds; the client backfills them via POST /api/descriptions.
     const fast = req.query.fast === '1';
-    const { places, poiSource } = await buildRoute(
+    const { places, poiSource: builtFrom } = await buildRoute(
       locationInfo.city, latNum, lngNum, locationInfo.country, safeTheme, safeTransport, realPOIs, maxRouteDistance, candidateCount, fast, useGoogle, lang
     );
 
@@ -2859,7 +3067,8 @@ app.get('/api/generate-trip', async (req, res) => {
       theme: safeTheme,
       transport: safeTransport,
       places,
-      poiSource
+      // buildRoute says 'overpass' for any real place; say which source it was.
+      poiSource: builtFrom === 'overpass' ? sightSource : builtFrom
     });
   } catch (error) {
     // Keep the detail in the logs. The client used to receive raw upstream URLs
@@ -4062,6 +4271,8 @@ module.exports = {
   llmCandidates,
   callLLMOnce,
   googleNameMatchesPOI,
+  googleResultsToPOIs,
+  getSightPOIs,
   reconcileCivicBuildings,
   canonicalRedirectTarget,
   spanishWikipediaTitle,

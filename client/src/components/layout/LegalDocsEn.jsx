@@ -53,7 +53,7 @@ export function PrivacyDocEn({ owner, email, updated, notice = null }) {
       <p>To work, the application queries external services, each with its own policy:</p>
       <ul>
         <li><strong>OpenStreetMap</strong> (Overpass and Nominatim) and <strong>Wikipedia/Wikimedia</strong>: places, maps and images.</li>
-        <li><strong>Google Maps Platform</strong> (Places): photos, ratings, opening hours and city search.</li>
+        <li><strong>Google Maps Platform</strong> (Places): places, photos, ratings, opening hours and city search.</li>
         <li><strong>OpenRouteService</strong> or <strong>OSRM</strong>: calculation of the walking path.</li>
         <li><strong>Open-Meteo</strong>: weather at the destination.</li>
         <li><strong>An AI provider</strong> (currently Google Gemini): writes the description of places that have no Wikipedia article. It receives only the public name of the place and the city; never any data about you.</li>
@@ -133,9 +133,10 @@ export function TermsDocEn({ owner, email, updated, notice = null }) {
 
       <h3>Attribution and intellectual property</h3>
       <p>
-        Place data comes from OpenStreetMap, available under the ODbL license, and the
-        texts and images from Wikipedia and Wikimedia Commons under their respective licenses. Photos,
-        ratings and opening hours come from Google Maps Platform and are subject to its terms.
+        Place data comes from Google Maps Platform and from OpenStreetMap (the latter under the
+        ODbL license), and the texts and images from Wikipedia and Wikimedia Commons under their
+        respective licenses. Places, photos, ratings and opening hours from Google Maps Platform
+        are subject to its terms.
         Weather data comes from Open-Meteo (CC BY 4.0 license), route paths from
         OpenRouteService and city photos from Unsplash. The name, design and code of
         RandomTrip belong to its owner.
