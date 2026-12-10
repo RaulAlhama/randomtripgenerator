@@ -242,7 +242,7 @@ export function TermsDoc() {
       <p>
         La aplicación puede mostrar enlaces patrocinados a plataformas de actividades turísticas por
         los que podemos percibir una comisión. No influyen en los lugares que se te proponen, que se
-        seleccionan únicamente a partir de datos abiertos.
+        seleccionan a partir de datos de mapas y de su popularidad.
       </p>
 
       <h3>Legislación aplicable</h3>

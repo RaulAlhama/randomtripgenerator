@@ -146,7 +146,7 @@ export function TermsDocEn({ owner, email, updated, notice = null }) {
       <p>
         The application may show sponsored links to tourist activity platforms, for which we may
         receive a commission. They do not influence the places suggested to you, which are
-        selected solely from open data.
+        selected from map data and how popular each place is.
       </p>
 
       <h3>Governing law</h3>

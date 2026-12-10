@@ -8,7 +8,9 @@ import { CIVITATIS_SLUGS, SEO_CITIES } from '../constants/cities';
 import { isEn } from '../i18n/index.js';
 
 const CIVITATIS_AID = import.meta.env.VITE_CIVITATIS_AID;
-const GYG_PARTNER_ID = import.meta.env.VITE_GYG_PARTNER_ID;
+// The site's own GetYourGuide account (since 2026-12-10). Not a secret: it is in
+// every link it builds. The env var still overrides it. Same id in seoPages.js.
+const GYG_PARTNER_ID = import.meta.env.VITE_GYG_PARTNER_ID || 'QVUCY0S';
 
 // "San Sebastián" → "san-sebastian" — Civitatis destination slugs are the
 // lowercased, de-accented, dash-joined city name.

@@ -437,7 +437,9 @@ function validatePage(pageType, { items, intro, llmOk, cityName, existingIntros 
 
 const AFFILIATE_IDS = {
   civitatis: process.env.CIVITATIS_AID || process.env.VITE_CIVITATIS_AID || '',
-  gyg: process.env.GYG_PARTNER_ID || process.env.VITE_GYG_PARTNER_ID || '',
+  // The site's own GetYourGuide account; public, it is in every link. Same id
+  // in client/src/services/affiliates.js.
+  gyg: process.env.GYG_PARTNER_ID || process.env.VITE_GYG_PARTNER_ID || 'QVUCY0S',
 };
 
 // ids is a parameter so tests can exercise a configured provider.
